@@ -69,7 +69,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:21px/1.4 Gaegu,"Co
   <div class="menu" id="menu"><p>pick the next one</p><ol></ol><button class="pill close" id="close" type="button">close</button></div>
 </section>
 
-<audio id="us" preload="auto" playsinline loop><source src="us.m4a?v=7" type="audio/mp4"><source src="us.mp3?v=7" type="audio/mpeg"></audio>
+<audio id="us" preload="auto" playsinline><source src="us.m4a?v=10" type="audio/mp4"><source src="us.mp3?v=10" type="audio/mpeg"></audio>
 <div class="bar" id="bar">
   <p class="bnote" id="bnote">tap &#9654; to play</p>
   <div class="emb"><div id="embed"></div></div>
@@ -106,9 +106,8 @@ const TEXT = {
     ["drives, the FOOD, every night that ended too soon,", ""],
     ["and every slow dance still to come.", ""],
     ["i miss you.", "big"],
-    ["i'm giving you your space, and i mean it.", ""],
-    ["but you can reach out to me whenever you want to talk in person.", ""],
-    ["i'll be right here.", ""],
+    ["i love you.", ""],
+    ["and i want to see you.", ""],
     ["- nick", ""]
   ]
 };
@@ -143,11 +142,12 @@ function setNow(){
   if (!apiOk && !SONGS[song].us) $("bnote").innerHTML = `<a href="${url(song)}" target="_blank" rel="noopener">play ${esc(SONGS[song].t)} on spotify &#8599;</a>`;
 }
 // his guitar recording is the main music; the spotify songs are in the menu
-const us = $("us"), LOOP_AT = 12.05;
+const us = $("us");
+// his take plays all the way through, then a few seconds of quiet, then it starts again
+us.addEventListener("ended", () => timers.push(setTimeout(()=>{ if (SONGS[song].us && us.paused){ us.currentTime = 0; playUs(); } }, 4000)));
 let usTried = false;
 function playUs(){
   if (!us.paused) return;
-  if (!usTried && /seam/.test(location.search)){ us.addEventListener("loadedmetadata", ()=>{ us.currentTime = Math.max(0, us.duration - 8); }, {once:true}); if (us.duration) us.currentTime = us.duration - 8; }
   usTried = true;
   const pr = us.play();
   if (pr && pr.then) pr.then(()=>{ $("bar").classList.remove("show","mini"); }).catch(()=>{ $("bnote").textContent = "tap anywhere for music \u266B"; $("bar").classList.add("show","mini"); });
@@ -192,7 +192,7 @@ function typeLine(el, text, run){
       i++; el.firstChild.nodeValue = text.slice(0,i);
       if (i >= text.length){ timers.push(setTimeout(()=>{ cur.remove(); res(); }, 450)); return; }
       const ch = text[i-1];
-      timers.push(setTimeout(tick, (ch===","||ch==="."?210:0) + 30 + Math.random()*34));
+      timers.push(setTimeout(tick, (ch===","||ch==="."?200:0) + 27 + Math.random()*31));
     };
     timers.push(setTimeout(tick, 200));
   });
@@ -200,7 +200,7 @@ function typeLine(el, text, run){
 function roll(box, i, keep){ const L = box.children; for (let k=0;k<i;k++){ L[k].classList.add("old"); L[k].classList.toggle("gone", k < i-keep); } }
 const roomQ = []; let roomBusy = false, typedRoom = 0, asked = 0, typingNow = false, flurry = 0;
 // one thing at a time: words, then dancing, then words, then a photo moment
-let phase = "words", phaseT = 0, wantEv = false, directing = false, loopPause = false, wantTwirl = false;
+let phase = "words", phaseT = 0, wantEv = false, directing = false, loopPause = false, wantTwirl = false, move = null;
 async function direct(){
   const run = typeRun, L = $("lines").children, nap = ms => new Promise(r=>timers.push(setTimeout(r, ms)));
   const until = async (f, max) => { const t0 = performance.now(); while (!f() && run === typeRun && performance.now() - t0 < max) await nap(150); };
@@ -221,12 +221,19 @@ async function direct(){
     go("photos"); await nap(500); flurry = 13;
     await until(()=> flurry === 0 && !minis.some(m => m.mode === "fall" || m.mode === "catch" || m.mode === "held" || m.mode === "toss"), 14000); await nap(500);
   };
-  await words(3, 4); await bigMove();
-  await words(5, 7); await moment();
+  const doMove = async (kind, dur) => { go("move"); await nap(300); move = {kind, t: 0, dur}; await until(()=> !move, dur*1000 + 4000); await nap(500); };
+  const quiet = ms => { go("words"); return nap(ms); };
+  await quiet(800);
+  await words(3, 4); await doMove("bump", 4.6);
+  await words(5, 5); await doMove("hug", 6.6);
+  await words(6, 6); await doMove("close", 5.8);
+  await words(7, 7); await quiet(600); await moment();
+  await quiet(800);
   await words(8, 9); await shower();
-  await words(10, 12);
+  await words(10, 11); await quiet(1000);
+  await words(12, 12);
   if (run !== typeRun) return;
-  await nap(900);
+  await nap(1300);
   if (run === typeRun && !story) story = {t:0, hit:null};
 }
 async function pumpRoom(){
@@ -260,7 +267,7 @@ async function runMsg(){
 // replay: back to dancing, words already there, no photo
 function backToDance(){
   timers.forEach(clearTimeout); timers = []; typeRun++; roomBusy = false;
-  story = null; storyWait = 0; replay = true; flurry = 0; wantTwirl = false; typingNow = false; phase = "dance"; phaseT = 0; wantEv = false; msgStarted = msgDone = false; endState = false;
+  story = null; storyWait = 0; replay = true; flurry = 0; wantTwirl = false; move = null; typingNow = false; phase = "dance"; phaseT = 0; wantEv = false; msgStarted = msgDone = false; endState = false;
   p = 1; danceT = Math.max(danceT, 3); asked = typedRoom = TEXT.room.length;
   [...$("lines").children].forEach((l,i)=>{ l.textContent = TEXT.room[i]; l.classList.toggle("old", i < TEXT.room.length-1); l.classList.toggle("gone", i < TEXT.room.length-3); });
   $("lines").classList.remove("fade");
@@ -312,7 +319,7 @@ img.onload = () => {
     ghost = c;
   } catch(_){ ghost = null; }
 };
-const V = "9"; img.src = "photo.jpg?v=" + V;
+const V = "10"; img.src = "photo.jpg?v=" + V;
 
 // ---------- little photos ----------
 const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=${V}`; return im; });
@@ -493,7 +500,6 @@ function frame(now){
   if (!replay) TEXT.room.forEach((_,i)=>{ if (i <= 2 && p >= .05 + i*.33 && asked <= i){ asked = i+1; roomQ.push(i); pumpRoom(); } });
   if (!replay && !directing && p >= 1 && typedRoom >= 3 && !roomBusy){ directing = true; direct(); }
   phaseT += dt;
-  if (!us.paused && us.duration > LOOP_AT + 5){ const left = us.duration - us.currentTime; if (left < .3) us.currentTime = LOOP_AT - left; }
   if (story) story.t += dt;
   if (ev) ev.t += dt;
   draw(dt);
@@ -547,7 +553,7 @@ function draw(dt){
   // ---- the waltz path (frozen while something happens) ----
   const evOn = ev && !ev.over;
   const calm = phase === "words" && !replay;
-  pathRate += (((evOn ? 0 : calm ? .9 : phase === "photos" ? .75 : 1)*(loopPause ? .3 : 1)) - pathRate)*Math.min(1, dt*1.2);
+  pathRate += (((evOn || move ? 0 : calm ? .9 : phase === "photos" ? .75 : 1)*(loopPause ? .3 : 1)) - pathRate)*Math.min(1, dt*1.2);
   danceAmt += ((calm ? .85 : phase === "photos" ? .7 : 1) - danceAmt)*Math.min(1, dt*.8);
   if (!story) pathT += dt*pathRate;
   const wwB = smooth(clamp(danceT/4)), ww = wwB*danceAmt;
@@ -651,7 +657,10 @@ function draw(dt){
   for (const m of minis) if (m.mode === "pile"){ const off = pileSink*m.w*.55, y0 = m.y; m.y += off; miniPhoto(m, m.w); m.y = y0; }
   for (const m of minis) if (m.mode !== "pile" && m.mode !== "held" && m.mode !== "hand") miniPhoto(m, m.w || mw);
 
+  if (move && (story || evOn || caught)) move = null;
+  if (move){ move.t += dt; }
   if (evOn || (ev && ev.t < 9.6 && !story)) drawMoment(dt, Sd, Sr, beat, ww, cx, fy, c, sn, nx, rx);
+  else if (move){ drawMove(dt, Sd, Sr, beat, bar, ww, cx, fy, c, sn, nx, rx); if (move.t >= move.dur) move = null; }
   else if (!story || story.hit === null) drawWaltz(dt, Sd, Sr, beat, bar, ww, cx, fy, c, sn, nx, rx, tw, tc, k, om);
   else drawAftermath(dt, Sd, Sr, bar, floorStage, phL, nx, rx, st, (r)=>{ pRot = r; }, (d)=>{ dev = d; });
 
@@ -670,6 +679,62 @@ function waltzPoses(Sd, Sr, beat, ww, cx, fy, c, sn, nx, rx){
   const r = {S:Sr, x:rx, fy:yb, face:-face, who:"r", lean:.12, closed:true, smile:true, walk:.45, ph: ph + Math.PI, armK: hold,
     armsTo:[[nx + face*Sd*.06, nNeck + Sd*.05],[nx + face*Sd*.08, nNeck + Sd*.08]]};
   return {n, r, face, yb, nHip, rHip, nNeck};
+}
+
+// little set pieces between lines: a butt bump, a silly sway from behind, a close slow dance
+function drawMove(dt, Sd, Sr, beat, bar, ww, cx, fy, c, sn, nx, rx){
+  const P = waltzPoses(Sd, Sr, beat, ww, cx, fy, c, sn, nx, rx), {n, r, face: s} = P;
+  const t = move.t, D = move.dur, mk = smooth(t/.8)*(1 - smooth((t - (D - .8))/.8));
+  const N = {S:Sd, fy, who:"n", closed:false, smile:true}, R = {S:Sr, fy, who:"r", closed:false, smile:true};
+  let back = "n";
+  if (move.kind === "bump"){
+    // back to back, butts out, bumping on the beat with arms going everywhere
+    const bc = Math.pow(Math.cos(Math.PI*t/beat)**2, 5), sep = Sd*(.035 + .11*(1 - bc));
+    Object.assign(N, {x: cx - s*sep/2, face: -s, lean: .3, laugh: true, fy: fy - bc*Sd*.02});
+    Object.assign(R, {x: cx + s*sep/2, face: s, lean: .3, laugh: true, fy: fy - bc*Sd*.02});
+    const w = 2*Math.PI*2.1;
+    for (const [o, S0, k0] of [[N, Sd, 0], [R, Sr, 1.7]]){
+      o.armK = 1;
+      o.armsTo = [0,1].map(i => [o.x + o.face*S0*(.1 + .13*Math.sin(w*t + i*2.4 + k0)), fy - S0*(.88 + .16*Math.sin(w*t*1.27 + i*1.9 + k0))]);
+    }
+  } else if (move.kind === "hug"){
+    // she faces out, he holds her from behind, big goofy hip sway, then he twirls her back around
+    const tw0 = D - 2.4, spinK = clamp((t - tw0)/1.7), sw = Math.sin(2*Math.PI*t/(beat*2))*(1 - spinK);
+    const rx2 = cx + s*Sd*(.05 + .09*spinK) + sw*Sd*.05, nx2 = cx - s*Sd*.07 + sw*Sd*.05;
+    Object.assign(N, {x: nx2, face: s, lean: .06, rot: .15*sw, smile: true, closed: spinK < .05, armK: 1});
+    Object.assign(R, {x: rx2, face: s, lean: .04, rot: .17*sw, laugh: true, armK: 1});
+    if (spinK <= 0){
+      N.armsTo = [[rx2 + s*Sr*.1, fy - Sr*.44], [rx2 + s*Sr*.08, fy - Sr*.38]];
+      R.armsTo = [[rx2 + s*Sr*.08, fy - Sr*.46], [rx2 + s*Sr*.11, fy - Sr*.4]];
+    } else {
+      const a = spinK*Math.PI*3, hand = [lerp(nx2, rx2, .55), fy - Sd*1.06];
+      R.face = Math.cos(a) >= 0 ? s : -s; R.flare = Math.abs(Math.sin(a))*(1 - spinK*.5);
+      N.armsTo = [hand, [nx2 + s*Sd*.12, fy - Sd*.42]]; R.armsTo = [hand, [rx2 + R.face*Sr*.2, fy - Sr*.62]];
+      if (spinK >= 1){ R.face = -s; }
+    }
+  } else {
+    // close: her arms around his neck, his hands on her waist, foreheads nearly touching
+    const sw = Math.sin(2*Math.PI*t/(bar*2));
+    const nx2 = cx - s*Sd*.16, rx2 = cx + s*Sd*.13;
+    Object.assign(N, {x: nx2, face: s, lean: .14, tilt: .1, rot: .045*sw, closed: true, armK: 1,
+      armsTo: [[rx2 - s*Sr*.03, fy - Sr*.43], [rx2 + s*Sr*.02, fy - Sr*.39]]});
+    Object.assign(R, {x: rx2, face: -s, lean: .1, tilt: -.06, rot: .04*sw, closed: true, armK: 1,
+      armsTo: [[nx2 + s*Sd*.035, fy - Sd*.67], [nx2 - s*Sd*.01, fy - Sd*.71]]});
+    back = "r";
+  }
+  // blend in and out of the waltz
+  const mix = (a, b) => {
+    a.x = lerp(a.x, b.x, mk); a.fy = lerp(a.fy, b.fy, mk); a.lean = lerp(a.lean || 0, b.lean || 0, mk);
+    a.rot = lerp(a.rot || 0, b.rot || 0, mk); a.tilt = lerp(a.tilt || 0, b.tilt || 0, mk);
+    a.armsTo = a.armsTo.map((p, i) => [lerp(p[0], b.armsTo[i][0], mk), lerp(p[1], b.armsTo[i][1], mk)]);
+    a.armK = Math.max(a.armK || 0, mk); a.walk = (a.walk || 0)*(1 - mk);
+    if (mk > .5){ a.face = b.face; a.closed = b.closed; a.smile = b.smile; a.laugh = b.laugh; a.flare = b.flare; }
+  };
+  mix(n, N); mix(r, R);
+  shadow(cx, fy + 2, Sd*.48, Sd*.05);
+  if (back === "n"){ figure(n); figure(r); } else { figure(r); figure(n); }
+  heartT -= dt; if (heartT <= 0){ heartT = move.kind === "close" ? bar*1.2 : bar*2.4; hearts.push({x: cx + (Math.random()-.5)*Sd*.3, y: fy - Sd*1.15, t: 0}); }
+  noteT -= dt; if (noteT <= 0){ noteT = beat*(move.kind === "bump" ? 2 : 4); notes.push({x: cx + (Math.random()<.5?-1:1)*Sd*.4, y: fy - Sd*.95, t: 0, d: Math.random()<.5?-1:1}); }
 }
 
 function drawWaltz(dt, Sd, Sr, beat, bar, ww, cx, fy, c, sn, nx, rx, tw, tc, k, om){
@@ -852,7 +917,7 @@ function drawAftermath(dt, Sd, Sr, bar, floorStage, phL, nx, rx, st, setRot, set
   if (lying){ ctx.lineWidth = Math.max(1.2, S2/80); for (const [x,i] of [[nX,0],[rX,1]]){ const a = T*3 + i*2; const yy = i ? floorStage : nFy; star(x - S2*.85 + Math.cos(a)*S2*.12, yy - S2*.2 + Math.sin(a)*S2*.05, S2*.03); star(x - S2*.85 + Math.cos(a+2.1)*S2*.12, yy - S2*.2 + Math.sin(a+2.1)*S2*.05, S2*.025); } ctx.lineWidth = Math.max(1.6, S2/48); }
   if (shaking) setRot(-.04 + .06*Math.sin(h*26)*(1 - (h-4.7)/2.2));
   setDev(clamp((h - 4.9)/6));
-  if (!msgStarted && h > 5.9){ msgStarted = true; $("msg").style.top = (floorStage + 18) + "px"; typeRun++; runMsg(); }
+  if (!msgStarted && h > 5.2){ msgStarted = true; $("msg").style.top = (floorStage + 18) + "px"; typeRun++; runMsg(); }
   if (together){ heartT -= dt; if (heartT <= 0){ heartT = bar*2.5; hearts.push({x: mid, y: floorStage - S2*1.1, t: 0}); } }
 }
 
