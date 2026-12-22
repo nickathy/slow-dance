@@ -100,6 +100,8 @@ const TEXT = {
     "i keep thinking about your face. i just want to hold you and be held by you.",
     "i've been dancing with you in my head all day, ruby.",
     "and last night i kept checking my phone for you. not because you owed me anything.",
+    "the quiet is honestly the hardest part for me.",
+    "and seeing you out last night after not hearing from you all day, my stomach dropped. i'm not mad you went out. i just don't want to feel that far from you.",
     "i've had this burning in my chest. i think it's just missing you.",
     "i just really miss your presence, and i want to see you and be with you again.",
     "i'm not saying this to rush you. i just want you to know it's been on my mind.",
@@ -263,7 +265,7 @@ function typeLine(el, text, run){
 function roll(box, i, keep){ const L = box.children; for (let k=0;k<i;k++){ L[k].classList.add("old"); L[k].classList.toggle("gone", k < i-keep); } }
 const roomQ = []; let roomBusy = false, typedRoom = 0, asked = 0, typingNow = false, flurry = 0;
 // extra quiet after the lines that need to land (index -> ms)
-const HOLD_ROOM = {11: 1000, 13: 1800, 17: 1300};
+const HOLD_ROOM = {13: 1000, 15: 1800, 19: 1300};
 const HOLD_PHOTO = {0: 1500, 1: 1300, 3: 1200, 8: 1000, 9: 1300, 10: 1300, 12: 1000, 13: 1600};
 // one thing at a time: words, then dancing, then words, then a photo moment
 let phase = "words", phaseT = 0, wantEv = false, directing = false, loopPause = false, wantTwirl = false, move = null;
@@ -289,17 +291,17 @@ async function direct(){
   };
   const doMove = async (kind, dur) => { go("move"); await nap(300); move = {kind, t: 0, dur}; await until(()=> !move, dur*1000 + 4000); await nap(500); };
   const quiet = ms => { go("words"); return nap(ms); };
-  await quiet(500);
+  await quiet(300);
   await words(3, 4); await doMove("bump", 3.4);
-  await words(5, 5); await doMove("hug", 5.2);
-  await words(6, 7); await doMove("close", 4.4);
-  await words(8, 8); await quiet(400); await moment();
-  await quiet(400);
-  await words(9, 12); await shower();
-  await words(13, 15); await quiet(600);
-  await words(16, 17);
+  await words(5, 5); await doMove("hug", 4.8);
+  await words(6, 7); await doMove("close", 4.0);
+  await words(8, 8); await quiet(300); await moment();
+  await quiet(300);
+  await words(9, 14); await shower();
+  await words(15, 17); await quiet(600);
+  await words(18, 19);
   if (run !== typeRun) return;
-  await nap(500);
+  await nap(300);
   if (run === typeRun && !story) story = {t:0, hit:null};
 }
 async function pumpRoom(){
@@ -317,7 +319,7 @@ async function pumpRoom(){
 async function runMsg(){
   const run = typeRun, L = $("msg").children, wait = ms => new Promise(r=>timers.push(setTimeout(r, ms)));
   for (let i=0;i<TEXT.photo.length && run===typeRun;i++){
-    if (i>0) await wait(TEXT.photo[i][1] === "big" ? 900 : 300);
+    if (i>0) await wait(TEXT.photo[i][1] === "big" ? 900 : 250);
     roll($("msg"), i, H < 760 ? 2 : 3);
     if (TEXT.photo[i][1] === "obv"){ L[i].textContent = TEXT.photo[i][0]; void L[i].offsetWidth; L[i].classList.add("out"); await wait(1300 + (HOLD_PHOTO[i] || 0)); continue; }
     await typeLine(L[i], TEXT.photo[i][0], run);
@@ -392,7 +394,7 @@ img.onload = () => {
     ghost = c;
   } catch(_){ ghost = null; }
 };
-const V = "16"; img.src = "photo.jpg?v=" + V;
+const V = "17"; img.src = "photo.jpg?v=" + V;
 
 // ---------- little photos ----------
 const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=${V}`; return im; });
@@ -566,7 +568,7 @@ function dust(x, y, n, S, dir){ for (let i=0;i<n;i++) puffs.push({x: x + (Math.r
 let last = performance.now(), T = 0, shakeT = 0, shakeAmt = 0;
 function frame(now){
   const dt = Math.min(.05, Math.max(0, (now-last)/1000)); last = now; T += dt;
-  if (holding && p < 1) p = Math.min(1, p + dt/8);
+  if (holding && p < 1) p = Math.min(1, p + dt/7.5);
   if (p >= 1) danceT += dt;
   $("hint").style.setProperty("--p", p.toFixed(3));
   if (p > .12) $("hint").classList.add("gone");
@@ -665,7 +667,7 @@ function draw(dt){
   if (!pileCols.length){ const n = Math.max(4, Math.round(W/(pw*.74))); for (let i=0;i<n;i++) pileCols.push(0); }
   miniT -= dt;
   if (flurry > 0 && !typingNow && !story && !evOn && wwB > .6 && miniT <= 0 && miniN < minImgs.length){
-    flurry--; miniT = .28 + Math.random()*.14;
+    flurry--; miniT = .2 + Math.random()*.1;
     const catchable = catches < 1 && miniN === 3 && !caught;
     const v = Sd*(catchable ? .95 : 1.1 + Math.random()*.2), tArrive = (fy - Sd*1.15 + 70)/v;
     const col = catchable ? -1 : pickCol();
@@ -990,7 +992,7 @@ function drawAftermath(dt, Sd, Sr, bar, floorStage, phL, nx, rx, st, setRot, set
   if (lying){ ctx.lineWidth = Math.max(1.2, S2/80); for (const [x,i] of [[nX,0],[rX,1]]){ const a = T*3 + i*2; const yy = i ? floorStage : nFy; star(x - S2*.85 + Math.cos(a)*S2*.12, yy - S2*.2 + Math.sin(a)*S2*.05, S2*.03); star(x - S2*.85 + Math.cos(a+2.1)*S2*.12, yy - S2*.2 + Math.sin(a+2.1)*S2*.05, S2*.025); } ctx.lineWidth = Math.max(1.6, S2/48); }
   if (shaking) setRot(-.04 + .06*Math.sin(h*26)*(1 - (h-4.7)/2.2));
   setDev(clamp((h - 4.9)/6));
-  if (!msgStarted && h > 3.8){ msgStarted = true; $("msg").style.top = (floorStage + 18) + "px"; typeRun++; runMsg(); }
+  if (!msgStarted && h > 3.4){ msgStarted = true; $("msg").style.top = (floorStage + 18) + "px"; typeRun++; runMsg(); }
   if (together){ heartT -= dt; if (heartT <= 0){ heartT = bar*2.5; hearts.push({x: mid, y: floorStage - S2*1.1, t: 0}); } }
 }
 
