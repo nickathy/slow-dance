@@ -39,7 +39,12 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:21px/1.4 Gaegu,"Co
 .btn:focus-visible,.menu button:focus-visible,a:focus-visible{outline:2px dashed var(--ink);outline-offset:3px}
 .endbar{position:absolute;left:0;right:0;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 30px);display:flex;justify-content:space-between;gap:12px;padding:0 16px;max-width:640px;margin:0 auto;opacity:0;pointer-events:none;transition:opacity 1.8s;z-index:5}
 .endbar.on{opacity:1;pointer-events:auto}
-.pill{font:700 18px Gaegu,cursive;background:rgba(255,255,255,.92);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:6px 18px;min-height:44px;cursor:pointer}
+.pill{font:700 18px Gaegu,cursive;background:rgba(255,255,255,.92);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:6px 14px;min-height:44px;cursor:pointer;white-space:nowrap}
+.sheet{max-height:72dvh;padding:14px 16px 12px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet .all p{margin:0 0 9px;font-size:clamp(19px,5.2vw,23px);line-height:1.22}
+.sheet .all .gap{height:10px}
+.sheet .all .big{font-size:clamp(28px,8vw,36px);font-weight:700;color:var(--red)}
+.sheet .all .obv{font-size:15px;font-weight:700;letter-spacing:.12em;transform:rotate(-2deg);margin-top:-6px}
 .pill:focus-visible{outline:2px dashed var(--ink);outline-offset:3px}
 .menu{position:absolute;left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom));max-width:520px;margin:0 auto;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:8px 12px 12px;box-shadow:4px 4px 0 var(--ink);z-index:6;max-height:46dvh;overflow-y:auto;opacity:0;pointer-events:none;transform:translateY(12px);transition:opacity 1.4s,transform 1.4s}
 .menu.on{opacity:1;pointer-events:auto;transform:none}
@@ -68,7 +73,8 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:21px/1.4 Gaegu,"Co
   <div class="lines" id="lines" aria-live="polite"></div>
   <div class="msg" id="msg" aria-live="polite"></div>
   <div class="hint" id="hint">press and hold<i><b></b></i></div>
-  <div class="endbar" id="endbar"><button class="pill" id="again" type="button">dance again</button><button class="pill" id="more" type="button">next song &#9835;</button></div>
+  <div class="endbar" id="endbar"><button class="pill" id="again" type="button">dance again</button><button class="pill" id="read" type="button">read it</button><button class="pill" id="more" type="button">next song &#9835;</button></div>
+  <div class="menu sheet" id="sheet"><div class="all" id="all"></div><button class="pill close" id="close2" type="button">close</button></div>
   <div class="menu" id="menu"><p>pick the next one</p><ol></ol><button class="pill close" id="close" type="button">close</button></div>
 </section>
 
@@ -256,6 +262,9 @@ function typeLine(el, text, run){
 }
 function roll(box, i, keep){ const L = box.children; for (let k=0;k<i;k++){ L[k].classList.add("old"); L[k].classList.toggle("gone", k < i-keep); } }
 const roomQ = []; let roomBusy = false, typedRoom = 0, asked = 0, typingNow = false, flurry = 0;
+// extra quiet after the lines that need to land (index -> ms)
+const HOLD_ROOM = {11: 1000, 13: 1800, 17: 1300};
+const HOLD_PHOTO = {0: 1500, 1: 1300, 3: 1200, 8: 1000, 9: 1300, 10: 1300, 12: 1000, 13: 1600};
 // one thing at a time: words, then dancing, then words, then a photo moment
 let phase = "words", phaseT = 0, wantEv = false, directing = false, loopPause = false, wantTwirl = false, move = null;
 async function direct(){
@@ -266,7 +275,7 @@ async function direct(){
     go("words"); await nap(400);
     for (let i=a; i<=b && run===typeRun; i++){
       roll($("lines"), i, 2); typingNow = true; await typeLine(L[i], TEXT.room[i], run); typingNow = false;
-      typedRoom = Math.max(typedRoom, i+1); await nap(500);
+      typedRoom = Math.max(typedRoom, i+1); await nap(500 + (HOLD_ROOM[i] || 0));
     }
   };
   // the words wait while they do something bigger
@@ -281,9 +290,9 @@ async function direct(){
   const doMove = async (kind, dur) => { go("move"); await nap(300); move = {kind, t: 0, dur}; await until(()=> !move, dur*1000 + 4000); await nap(500); };
   const quiet = ms => { go("words"); return nap(ms); };
   await quiet(500);
-  await words(3, 4); await doMove("bump", 3.8);
-  await words(5, 5); await doMove("hug", 5.6);
-  await words(6, 7); await doMove("close", 4.8);
+  await words(3, 4); await doMove("bump", 3.4);
+  await words(5, 5); await doMove("hug", 5.2);
+  await words(6, 7); await doMove("close", 4.4);
   await words(8, 8); await quiet(400); await moment();
   await quiet(400);
   await words(9, 12); await shower();
@@ -310,8 +319,9 @@ async function runMsg(){
   for (let i=0;i<TEXT.photo.length && run===typeRun;i++){
     if (i>0) await wait(TEXT.photo[i][1] === "big" ? 900 : 300);
     roll($("msg"), i, H < 760 ? 2 : 3);
-    if (TEXT.photo[i][1] === "obv"){ L[i].textContent = TEXT.photo[i][0]; void L[i].offsetWidth; L[i].classList.add("out"); await wait(1300); continue; }
+    if (TEXT.photo[i][1] === "obv"){ L[i].textContent = TEXT.photo[i][0]; void L[i].offsetWidth; L[i].classList.add("out"); await wait(1300 + (HOLD_PHOTO[i] || 0)); continue; }
     await typeLine(L[i], TEXT.photo[i][0], run);
+    if (HOLD_PHOTO[i]) await wait(HOLD_PHOTO[i]);
   }
   if (run !== typeRun) return;
   msgDone = true;
@@ -330,7 +340,7 @@ function backToDance(){
   [...$("lines").children].forEach((l,i)=>{ l.textContent = TEXT.room[i]; l.classList.toggle("old", i < TEXT.room.length-1); l.classList.toggle("gone", i < TEXT.room.length-3); });
   $("lines").classList.remove("fade");
   for (const m of $("msg").children){ m.textContent = ""; m.className = m.classList.contains("big") ? "big" : m.classList.contains("obv") ? "obv" : ""; }
-  $("menu").classList.remove("on"); $("hint").classList.add("gone"); $("endbar").classList.remove("on");
+  $("menu").classList.remove("on"); $("sheet").classList.remove("on"); $("hint").classList.add("gone"); $("endbar").classList.remove("on");
   timers.push(setTimeout(()=>$("endbar").classList.add("on"), 9000));
 }
 function pickSong(i){
@@ -349,6 +359,11 @@ $("menu").addEventListener("click", e => { const b = e.target.closest("ol button
 $("again").onclick = () => backToDance();
 $("more").onclick = () => $("menu").classList.add("on");
 $("close").onclick = () => $("menu").classList.remove("on");
+// everything she read, in order, to scroll back through
+$("all").innerHTML = TEXT.room.map(l => `<p>${esc(l)}</p>`).join("") + `<div class="gap"></div>` + TEXT.photo.map(([l, c]) => `<p class="${c}">${esc(l)}</p>`).join("");
+$("read").onclick = () => { $("menu").classList.remove("on"); $("sheet").classList.add("on"); $("sheet").scrollTop = 0; };
+$("close2").onclick = () => $("sheet").classList.remove("on");
+$("more").addEventListener("click", () => $("sheet").classList.remove("on"));
 
 // ---------- press and hold anywhere ----------
 const cv = $("stage");
@@ -377,7 +392,7 @@ img.onload = () => {
     ghost = c;
   } catch(_){ ghost = null; }
 };
-const V = "14"; img.src = "photo.jpg?v=" + V;
+const V = "16"; img.src = "photo.jpg?v=" + V;
 
 // ---------- little photos ----------
 const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=${V}`; return im; });
@@ -551,7 +566,7 @@ function dust(x, y, n, S, dir){ for (let i=0;i<n;i++) puffs.push({x: x + (Math.r
 let last = performance.now(), T = 0, shakeT = 0, shakeAmt = 0;
 function frame(now){
   const dt = Math.min(.05, Math.max(0, (now-last)/1000)); last = now; T += dt;
-  if (holding && p < 1) p = Math.min(1, p + dt/8.5);
+  if (holding && p < 1) p = Math.min(1, p + dt/8);
   if (p >= 1) danceT += dt;
   $("hint").style.setProperty("--p", p.toFixed(3));
   if (p > .12) $("hint").classList.add("gone");
