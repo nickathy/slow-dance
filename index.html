@@ -247,11 +247,11 @@ function typeLine(el, text, run){
     const tick = () => {
       if (run !== typeRun) return res();
       i++; el.firstChild.nodeValue = text.slice(0,i);
-      if (i >= text.length){ timers.push(setTimeout(()=>{ cur.remove(); res(); }, 450)); return; }
+      if (i >= text.length){ timers.push(setTimeout(()=>{ cur.remove(); res(); }, 400)); return; }
       const ch = text[i-1];
-      timers.push(setTimeout(tick, (ch===","||ch==="."?170:0) + 23 + Math.random()*27));
+      timers.push(setTimeout(tick, (ch===","||ch==="."?150:0) + 21 + Math.random()*25));
     };
-    timers.push(setTimeout(tick, 200));
+    timers.push(setTimeout(tick, 170));
   });
 }
 function roll(box, i, keep){ const L = box.children; for (let k=0;k<i;k++){ L[k].classList.add("old"); L[k].classList.toggle("gone", k < i-keep); } }
@@ -266,7 +266,7 @@ async function direct(){
     go("words"); await nap(400);
     for (let i=a; i<=b && run===typeRun; i++){
       roll($("lines"), i, 2); typingNow = true; await typeLine(L[i], TEXT.room[i], run); typingNow = false;
-      typedRoom = Math.max(typedRoom, i+1); await nap(600);
+      typedRoom = Math.max(typedRoom, i+1); await nap(500);
     }
   };
   // the words wait while they do something bigger
@@ -377,7 +377,7 @@ img.onload = () => {
     ghost = c;
   } catch(_){ ghost = null; }
 };
-const V = "13"; img.src = "photo.jpg?v=" + V;
+const V = "14"; img.src = "photo.jpg?v=" + V;
 
 // ---------- little photos ----------
 const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=${V}`; return im; });
