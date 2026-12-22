@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>slow dance</title>
+<meta name="claude:search" content="A small hand-drawn animated card. Two tiny black specks on a white screen grow closer as the view slowly zooms in while the viewer presses and holds, until they become stick figures that waltz around the screen as short handwritten lines type out above them. It ends with a photo that develops like a polaroid, a short typed note and a menu to pick the next song. Like a living love note or animated greeting card.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#111;--dim:#8a8580;--red:#d9473f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:21px/1.4 Gaegu,"Comic Sans MS",cursive;-webkit-tap-highlight-color:transparent}
+body.lock{overflow:hidden;height:100dvh;overscroll-behavior:none}
+.grain{position:fixed;inset:-50%;pointer-events:none;z-index:30;opacity:.07;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:g .5s steps(4) infinite}
+@keyframes g{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
+section{display:none}
+section.on{display:block}
+
+/* dance */
+#room{position:fixed;inset:0;height:100dvh;overflow:hidden}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+.lines{position:absolute;left:0;right:0;top:0;padding:max(22px,env(safe-area-inset-top)) 22px 0;max-width:640px;margin:0 auto;pointer-events:none}
+.lines p{margin:0 0 6px;font-size:clamp(21px,5.6vw,27px);line-height:1.2;transition:color 1.4s}
+.lines p.old{color:#b4aea8}
+.lines p.gone{display:none}
+.lines p:empty{display:none}
+.cur{display:inline-block;width:.5em;height:2px;margin-left:2px;background:currentColor;vertical-align:.1em;animation:bl .9s steps(2) infinite}
+@keyframes bl{50%{opacity:0}}
+.hint{position:absolute;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));text-align:center;pointer-events:none;color:var(--dim);font-size:19px;transition:opacity 1.2s}
+.hint i{display:block;width:120px;height:2px;margin:6px auto 0;background:#e7e3df;font-style:normal;overflow:hidden}
+.hint i b{display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--ink)}
+.hint.gone{opacity:0}
+.btn{font:700 21px Gaegu,cursive;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:255px 15px 225px 15px/15px 225px 15px 255px;padding:10px 24px;min-height:48px;cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+.btn:focus-visible,.menu button:focus-visible,a:focus-visible{outline:2px dashed var(--ink);outline-offset:3px}
+#more{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity 1.4s;white-space:nowrap;z-index:5}
+#more.on{opacity:1;pointer-events:auto}
+#menu2{position:absolute;left:12px;right:12px;bottom:calc(max(26px,env(safe-area-inset-bottom)) + 64px);max-width:520px;margin:0 auto;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:8px 12px;box-shadow:4px 4px 0 var(--ink);z-index:6}
+#menu2:not(.on){display:none}
+
+/* photo */
+#photo{max-width:640px;margin:0 auto;padding:30px 20px 170px}
+.pol{width:min(76vw,320px);margin:20px auto 18px;background:#fff;padding:13px 13px 46px;transform:rotate(-2.5deg);border:1px solid #e9e6e2;box-shadow:0 10px 26px rgba(0,0,0,.14);position:relative}
+.pol::before{content:"";position:absolute;top:-13px;left:50%;width:92px;height:26px;transform:translateX(-50%) rotate(3deg);background:rgba(120,120,120,.22)}
+.pol .ph{aspect-ratio:3/4;overflow:hidden;background:#222}
+.pol img{display:block;width:100%;height:100%;object-fit:cover;filter:brightness(.1) grayscale(1) contrast(.5) blur(7px)}
+.pol.dev img{animation:dev 8s ease-out forwards}
+@keyframes dev{0%{filter:brightness(.1) grayscale(1) contrast(.5) blur(7px)}55%{filter:brightness(.8) grayscale(.6) sepia(.3) contrast(.8) blur(1.5px)}100%{filter:brightness(1) grayscale(0) sepia(.12) contrast(1.02) blur(0)}}
+.pol figcaption{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:22px;font-weight:700}
+.words p{margin:0 0 6px;font-size:23px;line-height:1.3;min-height:1.3em}
+.words p:empty{min-height:0;margin:0}
+.words .gap{margin-top:22px}
+.words .big{font-size:40px;font-weight:700;color:var(--red);margin-top:22px}
+.words .sig{margin-top:18px}
+.words .again{margin-top:26px;opacity:0;pointer-events:none;transition:opacity 1.5s}
+.words .again.on{opacity:1;pointer-events:auto}
+
+/* song menu */
+.menu>p{color:var(--dim);margin:0 0 2px;text-align:center}
+.menu ol{list-style:none;margin:0;padding:0}
+.menu button{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;color:var(--ink);font:inherit;padding:9px 4px;cursor:pointer;border-bottom:2px dashed #e5e1dc;min-height:48px}
+.menu li:last-child button{border-bottom:0}
+.menu .t{font-weight:700}
+.menu .a{color:var(--dim);font-size:17px;margin-left:auto;text-align:right}
+#menu1{opacity:0;max-height:0;overflow:hidden;transition:opacity 1.6s ease,max-height 1.6s ease;margin-top:22px}
+#menu1.on{opacity:1;max-height:900px}
+
+/* music */
+.bar{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));z-index:20;opacity:0;pointer-events:none;transition:opacity 1s}
+.bar.show{opacity:1;pointer-events:auto}
+.emb{border-radius:12px;overflow:hidden;height:80px;border:2px solid var(--ink)}
+.bnote{margin:0 0 6px;font-size:18px;text-align:center;background:#fff}
+.bar.dead .emb{display:none}
+.bar.dead .bnote{border:2px dashed var(--ink);border-radius:12px;padding:10px;margin:0}
+@media (prefers-reduced-motion:reduce){.grain{animation:none}.pol.dev img{animation-duration:1.5s}}
+</style>
+</head>
+<body class="lock">
+<div class="grain"></div>
+
+<section id="room" class="on" aria-label="two specks on a white screen. press and hold anywhere.">
+  <canvas id="stage"></canvas>
+  <div class="lines" id="lines" aria-live="polite"></div>
+  <div class="hint" id="hint">press and hold<i><b></b></i></div>
+  <div class="menu" id="menu2"><p>pick the next one</p><ol></ol></div>
+  <button id="more" class="btn" type="button">one more thing</button>
+</section>
+
+<section id="photo" aria-label="a photo">
+  <figure class="pol" id="pol"><div class="ph"><img id="pimg" src="photo.jpg" alt="nick and ruby at night by a front door"></div><figcaption>us</figcaption></figure>
+  <div class="words" id="words"></div>
+  <div class="menu" id="menu1"><p>pick the next one</p><ol></ol></div>
+</section>
+
+<div class="bar" id="bar">
+  <p class="bnote" id="bnote">tap &#9654; for our song</p>
+  <div class="emb"><div id="embed"></div></div>
+</div>
+
+<script>
+{
+// ---------- everything she reads lives here ----------
+const TEXT = {
+  room: [
+    "i listen to a lot of music.",
+    "driving the 650 miles home, biking around to smoke spots i've been to a thousand times,",
+    "every song i listen to reminds me of you.",
+    "i've been strolling around the city by myself the last few days,",
+    "and every time i put my music on, i want to dance with you,",
+    "or at least look into your eyes and hold you close.",
+    "to sway back and forth with your arms wrapped around me.",
+    "i've been dancing with you in my head all day, ruby.",
+    "i just really miss your presence, and i want to see you and be with you again.",
+    "i'm not saying this to rush you. i just want you to know it's been on my mind.",
+    "i don't want you to think i'm just trying to brush past what happened.",
+    "i know that's nearly impossible.",
+    "getting back to us is going to take a while, and so is building back your trust."
+  ],
+  photo: [
+    ["but those few days were some of the happiest and most secure i've ever felt with you.", ""],
+    ["for all the scooter rides,", "gap"],
+    ["the dq runs,", ""],
+    ["cooking together,", ""],
+    ["the tourist history show,", ""],
+    ["teaching you to drive,", ""],
+    ["and every night that ended too soon.", ""],
+    ["i know what we could be, ruby.", "gap"],
+    ["and i'm willing to put in the work to get us there.", ""],
+    ["i miss you.", "big"],
+    ["i'm giving you your space, and i mean it. no reply needed.", "gap"],
+    ["i'm right here whenever you're ready.", ""],
+    ["- nick", "sig"]
+  ]
+};
+const SONGS = [
+  {t:"eau d'bedroom dancing",a:"le tigre",id:"0MRylncmeKOjDF14R8r6eK",bpm:116.7},
+  {t:"one more time",a:"the cure",id:"0xmUuuOUgAWamupKYU41Qv",bpm:102},
+  {t:"just like heaven",a:"the cure",id:"76GlO5H5RT6g7y0gev86Nk",bpm:151},
+  {t:"a night like this",a:"the cure",id:"7cKCz7gG84i1XLvDeM3ByT",bpm:122},
+  {t:"space age love song",a:"a flock of seagulls",id:"1yKjxJR95rw8ckJ0dYpiMa",bpm:140},
+  {t:"enjoy the silence",a:"depeche mode",id:"6WK9dVrRABMkUXFLNlgWFh",bpm:113},
+  {t:"bizarre love triangle",a:"new order",id:"6wVViUl2xSRoDK2T7dMZbR",bpm:118.5},
+  {t:"feels like heaven",a:"ariel pink, charlotte ercoli",id:"1nHlc3ADnbeYaMhsZcLm12",bpm:121},
+  {t:"you're my angel",a:"part time",id:"36R539MnzEVko1Bqn44sfy",bpm:119}
+];
+// ------------------------------------------------------
+
+const $ = i => document.getElementById(i);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let song = 0, view = "room", p = 0, holding = false, danceT = 0, moreShown = false, finished = false, timers = [];
+const url = i => "https://open.spotify.com/track/" + SONGS[i].id;
+
+// ---------- music: spotify player, started by her first touch ----------
+let ctl = null, apiOk = false, playing = false, wantMusic = false, nudgeT = null;
+function setNow(){
+  for (const m of ["menu1","menu2"]) $(m).querySelector("ol").innerHTML = SONGS.map((s,i)=>i===song?"":`<li><button type="button" data-i="${i}"><span class="t">${esc(s.t)}</span><span class="a">${esc(s.a)}</span></button></li>`).join("");
+  if (!apiOk) $("bnote").innerHTML = `<a href="${url(song)}" target="_blank" rel="noopener">play ${esc(SONGS[song].t)} on spotify &#8599;</a>`;
+}
+function play(){ wantMusic = true; if (!ctl || playing) return; try { ctl.play(); } catch(_){} }
+function nudge(){
+  // if the browser blocked the music (iphone does this), show the little player so one tap starts it
+  clearTimeout(nudgeT);
+  nudgeT = setTimeout(()=>{ if (!playing) $("bar").classList.add("show"); }, 1800);
+}
+function dead(){ if (apiOk) return; $("bar").classList.add("dead"); setNow(); }
+window.onSpotifyIframeApiReady = API => {
+  API.createController($("embed"), {uri: "spotify:track:" + SONGS[song].id, width: "100%", height: 80}, c => {
+    ctl = c; apiOk = true; $("bar").classList.remove("dead"); $("bnote").textContent = "tap \u25B6 for our song";
+    c.addListener("playback_update", e => {
+      const d = e.data || {};
+      const was = playing; playing = !d.isPaused && d.position > 0;
+      if (playing && !was && view === "room" && !finished) $("bar").classList.remove("show");
+    });
+    if (wantMusic) play();
+  });
+};
+{ const sc = document.createElement("script"); sc.src = "https://open.spotify.com/embed/iframe-api/v1"; sc.async = true; sc.onerror = dead; document.body.append(sc); setTimeout(dead, 7000); }
+setNow();
+
+function pickSong(i){
+  song = i; setNow(); playing = false;
+  if (ctl){ try { ctl.loadUri("spotify:track:" + SONGS[i].id); ctl.play(); setTimeout(()=>{ try{ ctl.play(); }catch(_){} }, 800); } catch(_){} nudge(); }
+  for (const m of ["menu1","menu2"]) $(m).classList.remove("on");
+  if (view !== "room") show("room");
+  p = 1; if (danceT < 3) danceT = 3; $("hint").classList.add("gone"); showAllLines();
+  $("more").textContent = "pick another song"; $("more").classList.add("on"); moreShown = true;
+}
+for (const m of ["menu1","menu2"]) $(m).addEventListener("click", e => { const b = e.target.closest("button"); if (b) pickSong(+b.dataset.i); });
+
+// ---------- typed words ----------
+$("lines").innerHTML = TEXT.room.map(()=>`<p></p>`).join("");
+$("words").innerHTML = TEXT.photo.map(([t,c])=>`<p class="${c}"></p>`).join("") + `<p class="again"><button class="btn" id="again" type="button">dance again</button></p>`;
+let typeRun = 0;
+function typeLine(el, text, run){
+  return new Promise(res=>{
+    if (reduce){ el.textContent = text; return res(); }
+    let i = 0; const cur = document.createElement("span"); cur.className = "cur";
+    el.textContent = ""; el.append(document.createTextNode(""), cur);
+    const tick = () => {
+      if (run !== typeRun) return res();
+      i++; el.firstChild.nodeValue = text.slice(0,i);
+      if (i >= text.length){ timers.push(setTimeout(()=>{ cur.remove(); res(); }, 500)); return; }
+      const ch = text[i-1];
+      timers.push(setTimeout(tick, (ch===","||ch==="."?280:0) + 40 + Math.random()*48));
+    };
+    timers.push(setTimeout(tick, 250));
+  });
+}
+const roomQ = []; let roomBusy = false, typedRoom = 0, asked = 0;
+async function pumpRoom(){
+  if (roomBusy) return; roomBusy = true;
+  const run = typeRun, L = $("lines").children;
+  while (roomQ.length && run === typeRun){
+    const i = roomQ.shift();
+    for (let k=0;k<i;k++){ L[k].classList.add("old"); L[k].classList.toggle("gone", k < i-2); }
+    await typeLine(L[i], TEXT.room[i], run);
+    typedRoom = Math.max(typedRoom, i+1);
+  }
+  if (run === typeRun) roomBusy = false;
+}
+function showAllLines(){ const N = TEXT.room.length; typeRun++; roomQ.length = 0; roomBusy = false; asked = N; typedRoom = N; [...$("lines").children].forEach((l,i)=>{ l.textContent = TEXT.room[i]; l.classList.toggle("old", i < N-1); l.classList.toggle("gone", i < N-3); }); }
+
+function show(v){
+  view = v;
+  for (const s of document.querySelectorAll("section")) s.classList.toggle("on", s.id === v);
+  document.body.classList.toggle("lock", v === "room");
+  scrollTo({top:0});
+  timers.forEach(clearTimeout); timers = []; typeRun++; roomBusy = false;
+  if (v === "room") sizeCanvas();
+  if (v === "photo") runPhoto();
+}
+$("more").onclick = () => { if (finished) $("menu2").classList.toggle("on"); else show("photo"); };
+$("words").addEventListener("click", e => { if (e.target.id === "again") { show("room"); p = 1; danceT = 3; $("hint").classList.add("gone"); showAllLines(); $("more").textContent = "pick another song"; $("more").classList.add("on"); moreShown = true; } });
+
+async function runPhoto(){
+  const pol = $("pol"); pol.classList.remove("dev"); void pol.offsetWidth; pol.classList.add("dev");
+  const ps = [...$("words").children]; ps.forEach(x=>{ if (!x.classList.contains("again")) x.textContent = ""; }); ps.at(-1).classList.remove("on");
+  $("menu1").classList.remove("on");
+  const run = typeRun, wait = ms => new Promise(r=>timers.push(setTimeout(r, reduce ? ms*.3 : ms)));
+  await wait(3400);
+  for (let i=0;i<TEXT.photo.length && run===typeRun;i++){
+    const [t,c] = TEXT.photo[i];
+    if (i>0) await wait(c.includes("gap")||c.includes("big") ? 1400 : 350);
+    if (ps[i].getBoundingClientRect().bottom > innerHeight - 150) ps[i].scrollIntoView({behavior: reduce?"auto":"smooth", block:"center"});
+    await typeLine(ps[i], t, run);
+  }
+  if (run !== typeRun) return;
+  finished = true;
+  await wait(2200); if (run !== typeRun) return;
+  $("menu1").classList.add("on"); ps.at(-1).classList.add("on");
+  timers.push(setTimeout(()=>$("menu1").scrollIntoView({behavior: reduce?"auto":"smooth", block:"center"}), 300));
+}
+
+// ---------- press and hold anywhere ----------
+const cv = $("stage");
+function down(e){
+  if (view !== "room") return;
+  holding = true; play(); if (!playing) nudge();
+  try { cv.setPointerCapture(e.pointerId); } catch(_){}
+  e.preventDefault();
+}
+function up(){ if (holding) play(); holding = false; }
+cv.addEventListener("pointerdown", down);
+cv.addEventListener("pointerup", up);
+cv.addEventListener("pointercancel", up);
+cv.addEventListener("lostpointercapture", up);
+cv.addEventListener("contextmenu", e => e.preventDefault());
+cv.addEventListener("touchend", () => play(), {passive:true});
+addEventListener("keydown", e => { if (view==="room" && (e.key===" "||e.key==="Enter") && !e.repeat && e.target === document.body){ e.preventDefault(); holding = true; play(); } });
+addEventListener("keyup", e => { if (e.key===" "||e.key==="Enter") up(); });
+addEventListener("blur", up);
+
+// ---------- drawing ----------
+const ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+function sizeCanvas(){
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+}
+addEventListener("resize", ()=>{ if (view==="room") sizeCanvas(); });
+sizeCanvas();
+
+const INK = "#111", RED = "#d9473f";
+let boil = 0, lid = 0, AMP = 1;
+function rnd(n){ const x = Math.sin(n*127.1 + boil*311.7)*43758.5453; return x - Math.floor(x); }
+function J(){ lid++; return (rnd(lid)-.5)*2*AMP; }
+function wl(x1,y1,x2,y2){ ctx.beginPath(); for (let i=0;i<=3;i++){ const t=i/3, x=x1+(x2-x1)*t+J(), y=y1+(y2-y1)*t+J(); i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke(); }
+function wp(pts){ ctx.beginPath(); pts.forEach(([x,y],i)=>{ x+=J(); y+=J(); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke(); }
+function wc(cx,cy,r,from=0,to=Math.PI*2,fill){ const n = Math.max(10, Math.round(r*1.1)); const pts=[]; for(let i=0;i<=n;i++){ const a = from+(to-from)*i/n, rr = r*(1+J()*0.03); pts.push([cx+Math.cos(a)*rr, cy+Math.sin(a)*rr]); }
+  if (fill){ ctx.fillStyle = fill; ctx.beginPath(); pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.fill(); } wp(pts); }
+
+// one stick figure, feet at (x, fy), height S
+function figure(o){
+  const S = o.S, legL = S*.36, tor = S*.31, hr = S*.1, armL = S*.29, f = o.face;
+  const hip = [o.x, o.fy-legL];
+  const neck = [hip[0] + (o.lean||0)*S*.08, hip[1]-tor];
+  const head = [neck[0] + (o.lean||0)*S*.05, neck[1]-hr*1.15];
+  const ph = o.ph || 0;
+  for (const s of [1,-1]){
+    const a = o.walking ? .36*Math.sin(ph)*s : .08*s;
+    const lift = o.walking ? Math.max(0, Math.sin(ph*s))*S*.03 : 0;
+    const kx = hip[0] + Math.sin(a)*legL*.5 + f*S*.014, ky = hip[1] + legL*.5;
+    const fx = hip[0] + Math.sin(a)*legL, fyy = o.fy - lift;
+    wp([hip,[kx,ky],[fx,fyy]]); wl(fx, fyy, fx + f*S*.055, fyy);
+  }
+  wl(hip[0],hip[1],neck[0],neck[1]);
+  const sh = [neck[0], neck[1] + S*.035];
+  if (o.armsTo){
+    o.armsTo.forEach(([tx,ty],k)=>{ const ex = (sh[0]+tx)/2, ey = Math.max(sh[1],ty) + S*(.05+k*.02); wp([sh,[ex,ey],[tx,ty]]); });
+  } else {
+    for (const s of [1,-1]){
+      const a = (o.walking ? -.35*Math.sin(ph)*s : .16*s) + (o.reach||0)*f*1.1;
+      wp([sh,[sh[0]+Math.sin(a)*armL*.5, sh[1]+Math.cos(a)*armL*.5],[sh[0]+Math.sin(a*1.15)*armL, sh[1]+Math.cos(a*1.15)*armL]]);
+    }
+  }
+  wc(head[0],head[1],hr,0,Math.PI*2,"#fff");
+  const fx = f*hr*.32;
+  ctx.fillStyle = INK;
+  if (o.closed){ for (const s of [-1,1]) wc(head[0]+fx+s*hr*.3, head[1]-hr*.02, hr*.15, .2, Math.PI-.2); }
+  else { for (const s of [-1,1]) { ctx.beginPath(); ctx.arc(head[0]+fx+s*hr*.3, head[1]-hr*.08, Math.max(1.2, hr*.09), 0, 7); ctx.fill(); } }
+  if (o.smile) wc(head[0]+fx, head[1]+hr*.22, hr*.28, .35, Math.PI-.35);
+  if (o.who === "n"){
+    for (let i=0;i<6;i++){ const a = Math.PI*1.05 + i*(Math.PI*.9/5); wc(head[0]+Math.cos(a)*hr*1.02, head[1]+Math.sin(a)*hr*1.02, hr*.3); }
+  } else {
+    wc(head[0], head[1]-hr*.08, hr*1.08, Math.PI*1.02, Math.PI*1.98);
+    wl(head[0]-hr*1.1, head[1]-hr*.06, head[0]+hr*1.1, head[1]-hr*.06);
+    wc(head[0], head[1]-hr*1.38, hr*.24, 0, Math.PI*2, INK);
+    for (const s of [-1,1]) wp([[head[0]+s*hr*.95, head[1]+hr*.1],[head[0]+s*hr*1.12, head[1]+hr*1.0],[head[0]+s*hr*1.05, head[1]+hr*1.75]]);
+  }
+}
+function heartPts(x,y,s){ const pts=[]; for(let i=0;i<=22;i++){ const t=i/22*Math.PI*2; pts.push([x+s*Math.sin(t)**3, y-s*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/16]); } return pts; }
+
+const notes = [], hearts = [];
+let noteT = 0, heartT = 0, lastFace = 1;
+const ease = t => t<.5 ? 4*t*t*t : 1 - (-2*t+2)**3/2;
+
+let last = performance.now(), T = 0;
+function frame(now){
+  const dt = Math.min(.05, (now-last)/1000); last = now; T += dt;
+  if (view === "room") {
+    if (holding && p < 1) p = Math.min(1, p + dt/10);
+    if (p >= 1) danceT += dt;
+    $("hint").style.setProperty("--p", p.toFixed(3));
+    if (p > .12 || p >= 1) $("hint").classList.add("gone");
+    // first lines come while they find each other, the rest keep typing while they dance
+    TEXT.room.forEach((_,i)=>{ if (p >= Math.min(1, .05 + i*.33) && asked <= i){ asked = i+1; roomQ.push(i); pumpRoom(); } });
+    if (danceT > 5 && typedRoom >= TEXT.room.length && !moreShown){ moreShown = true; $("more").classList.add("on"); }
+    draw(dt);
+  }
+  requestAnimationFrame(frame);
+}
+
+function draw(dt){
+  boil = reduce ? 0 : Math.floor(T/0.13) % 3; lid = 0;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle = "#fff"; ctx.fillRect(0,0,W,H);
+  ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = INK;
+  const Sfull = Math.min(H*.27, W*.42);
+  const beat = 60/SONGS[song].bpm;
+  const e = ease(p);
+  const z = .06 + .94*e;                       // the slow zoom in
+  const S = Sfull*z;
+  AMP = Math.max(.35, S/150);
+  ctx.lineWidth = Math.max(1.6, S/46);
+
+  // where the couple is: center while approaching, then waltzing around the screen
+  const w = Math.min(1, danceT/3), ww = w*w*(3-2*w);
+  const om = 2*Math.PI/18;
+  const ax = Math.max(0, W/2 - Sfull*.42 - 10), ay = Math.min(H*.1, 80);
+  const cy0 = H*.6;
+  const cx = W/2 + ww*ax*Math.sin(danceT*om);
+  const cy = cy0 + ww*ay*Math.sin(2*danceT*om);
+  const fy = cy + S*.5;
+
+  // shadow
+  ctx.fillStyle = "rgba(0,0,0,.07)";
+  ctx.beginPath(); ctx.ellipse(cx, fy + 2, Math.max(4, S*.45*(.4+.6*e)), Math.max(1.5, S*.05), 0, 0, 7); ctx.fill();
+
+  if (p < 1){
+    // two specks drifting closer, turning into the two of them as we zoom in
+    const sep = (W*.6)*(1-e) + (Sfull*.34)*e;
+    const nx = cx - sep/2, rx = cx + sep/2;
+    const walking = holding;
+    const ph = (T/beat)*Math.PI;
+    if (S < 16){
+      ctx.fillStyle = INK;
+      for (const x of [nx, rx]) { ctx.beginPath(); ctx.arc(x + J()*.3, fy - S*.5, Math.max(2.6, S*.2), 0, 7); ctx.fill(); }
+    } else {
+      const reach = Math.max(0, (p - .85)/.15)*.6;
+      figure({S, x:nx, fy, face:1, who:"n", walking, ph, reach, smile: p > .6});
+      figure({S, x:rx, fy, face:-1, who:"r", walking, ph: ph + Math.PI*.5, reach, smile: p > .6});
+    }
+  } else {
+    // waltz: they turn around each other (1-2-3), travelling around the screen
+    const bar = beat*3;
+    const th = danceT*2*Math.PI/(bar*4);
+    const g = S*.21*(.4 + .6*ww);
+    const c = Math.cos(th*ww), sn = Math.sin(th*ww);
+    const nx = cx - c*g, rx = cx + c*g;
+    let face = Math.sign(rx - nx) || lastFace; if (Math.abs(c) < .12) face = lastFace; lastFace = face;
+    const beatIn = (danceT/beat) % 3;
+    const bob = (beatIn < 1 ? Math.sin(beatIn*Math.PI) : 0)*S*.025;
+    const ph = (danceT/beat)*Math.PI;
+    const tilt = .05*Math.sin(danceT*2*Math.PI/(bar*2)) + .06*ww*Math.cos(danceT*om);
+    ctx.save(); ctx.translate(cx, fy); ctx.rotate(tilt); ctx.translate(-cx, -fy);
+    const yb = fy - bob;
+    const hipY = yb - S*.36, neckY = yb - S*.67;
+    const n = {S, x:nx, fy:yb, face, who:"n", lean:.45*face, closed:true, smile:true, walking:true, ph,
+      armsTo:[[rx - face*S*.05, hipY - S*.06],[rx - face*S*.02, hipY - S*.12]]};
+    const r = {S, x:rx, fy:yb, face:-face, who:"r", lean:-.45*face, closed:true, smile:true, walking:true, ph: ph + Math.PI,
+      armsTo:[[nx + face*(S*.07), neckY + S*.04],[nx + face*(S*.09), neckY + S*.07]]};
+    // a bit of depth while they turn: the one in back sits smaller and higher
+    const dA = Math.abs(sn)*ww, back = sn > 0 ? n : r, front = sn > 0 ? r : n;
+    back.S = S*(1 - .07*dA); back.fy = yb - S*.04*dA;
+    front.S = S*(1 + .03*dA); front.fy = yb + S*.015*dA;
+    figure(back); figure(front);
+    ctx.restore();
+
+    // little hearts and notes floating off them
+    heartT -= dt; if (heartT <= 0){ heartT = bar*1.4; hearts.push({x: cx + (Math.random()-.5)*S*.4, y: fy - S*1.1, t: 0}); }
+    noteT -= dt; if (noteT <= 0){ noteT = beat*3; notes.push({x: cx + (Math.random()<.5?-1:1)*S*.35, y: fy - S*.9, t: 0, d: Math.random()<.5?-1:1}); }
+  }
+  ctx.lineWidth = Math.max(1.6, S/60);
+  for (let i=hearts.length-1;i>=0;i--){ const h = hearts[i]; h.t += dt; if (h.t > 3.4){ hearts.splice(i,1); continue; }
+    ctx.globalAlpha = Math.min(1,h.t*2)*(1-h.t/3.4); ctx.strokeStyle = RED; wp(heartPts(h.x + Math.sin(h.t*2.2)*S*.05, h.y - h.t*S*.18, S*(.06 + h.t*.008))); }
+  for (let i=notes.length-1;i>=0;i--){ const n = notes[i]; n.t += dt; if (n.t > 3){ notes.splice(i,1); continue; }
+    const x = n.x + Math.sin(n.t*2)*S*.06*n.d, y = n.y - n.t*S*.2;
+    ctx.globalAlpha = Math.min(1, n.t*2)*(1 - n.t/3); ctx.strokeStyle = INK; ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.ellipse(x, y, S*.022, S*.016, -.4, 0, 7); ctx.fill(); wl(x + S*.02, y, x + S*.02, y - S*.08); wl(x + S*.02, y - S*.08, x + S*.05, y - S*.06); }
+  ctx.globalAlpha = 1;
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
