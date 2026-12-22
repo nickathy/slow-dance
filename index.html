@@ -100,9 +100,7 @@ const TEXT = {
     "i keep thinking about your face. i just want to hold you and be held by you.",
     "i've been dancing with you in my head all day, ruby.",
     "and last night i kept checking my phone for you. not because you owed me anything.",
-    "the quiet is honestly the hardest part for me.",
-    "getting a snap from you at the bar after not really hearing from you all day, my stomach just dropped. i think that's how much i miss you. i was physically ill.",
-    "i've had this burning in my chest all day.",
+    "i've had this burning in my chest. i think it's just missing you.",
     "i just really miss your presence, and i want to see you and be with you again.",
     "i'm not saying this to rush you. i just want you to know it's been on my mind.",
     "i lied to you. and i promise to be better. to be honest with the woman i love.",
@@ -265,7 +263,7 @@ function typeLine(el, text, run){
 function roll(box, i, keep){ const L = box.children; for (let k=0;k<i;k++){ L[k].classList.add("old"); L[k].classList.toggle("gone", k < i-keep); } }
 const roomQ = []; let roomBusy = false, typedRoom = 0, asked = 0, typingNow = false, flurry = 0;
 // extra quiet after the lines that need to land (index -> ms)
-const HOLD_ROOM = {13: 1000, 15: 1800, 19: 1300};
+const HOLD_ROOM = {11: 1000, 13: 1800, 17: 1300};
 const HOLD_PHOTO = {0: 1500, 1: 1300, 3: 1200, 8: 1000, 9: 1300, 10: 1300, 12: 1000, 13: 1600};
 // one thing at a time: words, then dancing, then words, then a photo moment
 let phase = "words", phaseT = 0, wantEv = false, directing = false, loopPause = false, wantTwirl = false, move = null;
@@ -297,9 +295,9 @@ async function direct(){
   await words(6, 7); await doMove("close", 4.0);
   await words(8, 8); await quiet(300); await moment();
   await quiet(300);
-  await words(9, 14); await shower();
-  await words(15, 17); await quiet(600);
-  await words(18, 19);
+  await words(9, 12); await shower();
+  await words(13, 15); await quiet(600);
+  await words(16, 17);
   if (run !== typeRun) return;
   await nap(300);
   if (run === typeRun && !story) story = {t:0, hit:null};
@@ -394,7 +392,7 @@ img.onload = () => {
     ghost = c;
   } catch(_){ ghost = null; }
 };
-const V = "19"; img.src = "photo.jpg?v=" + V;
+const V = "20"; img.src = "photo.jpg?v=" + V;
 
 // ---------- little photos ----------
 const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=${V}`; return im; });
