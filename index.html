@@ -13,14 +13,14 @@
 :root{color-scheme:light;--bg:#fff;--ink:#111;--dim:#8a8580;--red:#d9473f}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:21px/1.4 Gaegu,"Comic Sans MS",cursive;-webkit-tap-highlight-color:transparent;overflow:hidden;height:100dvh;overscroll-behavior:none}
-.grain{position:fixed;inset:-50%;pointer-events:none;z-index:30;opacity:.07;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:g .5s steps(4) infinite}
+.grain{position:fixed;inset:-50%;pointer-events:none;z-index:30;opacity:.035;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 @keyframes g{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
 #room{position:fixed;inset:0;height:100dvh;overflow:hidden}
 #stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
 .lines,.msg{position:absolute;left:0;right:0;max-width:640px;margin:0 auto;padding:0 22px;pointer-events:none}
 .lines{top:0;padding-top:max(22px,env(safe-area-inset-top));transition:opacity 1.2s}
 .lines.fade{opacity:0}
-.lines p,.msg p{margin:0 0 6px;font-size:clamp(20px,5.4vw,26px);line-height:1.2;transition:color 1.4s}
+.lines p,.msg p{margin:0 0 6px;font-size:clamp(21px,5.9vw,27px);line-height:1.18;transition:color 1.4s}
 .lines p.old,.msg p.old{color:#b4aea8}
 .lines p.gone,.msg p.gone{display:none}
 .lines p:empty,.msg p:empty{display:none}
@@ -49,6 +49,8 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:21px/1.4 Gaegu,"Co
 .emb{border-radius:12px;overflow:hidden;height:80px;border:2px solid var(--ink)}
 .bnote{margin:0 0 6px;font-size:18px;text-align:center;background:#fff}
 .bar.dead .emb{display:none}
+.bar.mini .emb{opacity:.01;pointer-events:none}
+.bar.mini .bnote{font-size:15px;color:var(--dim);background:rgba(255,255,255,.85);border-radius:10px;padding:2px 8px;margin:0 auto;width:max-content;max-width:100%}
 .bar.dead .bnote{border:2px dashed var(--ink);border-radius:12px;padding:10px;margin:0}
 @media (prefers-reduced-motion:reduce){.grain{animation:none}}
 </style>
@@ -131,7 +133,7 @@ const smooth = x => { x = clamp(x); return x*x*(3-2*x); };
 const lerp = (a,b,t) => a + (b-a)*t;
 
 // ---------- music: spotify player, started by her first touch ----------
-let ctl = null, apiOk = false, playing = false, wantMusic = false, nudgeT = null;
+let ctl = null, apiOk = false, playing = false, wantMusic = false, nudgeT = null, previewMode = false;
 function setNow(){
   $("menu").querySelector("ol").innerHTML = SONGS.map((s,i)=>i===song?"":`<li><button type="button" data-i="${i}"><span class="t">${esc(s.t)}</span><span class="a">${esc(s.a)}</span></button></li>`).join("");
   if (!apiOk) $("bnote").innerHTML = `<a href="${url(song)}" target="_blank" rel="noopener">play ${esc(SONGS[song].t)} on spotify &#8599;</a>`;
@@ -145,7 +147,13 @@ window.onSpotifyIframeApiReady = API => {
     c.addListener("playback_update", e => {
       const d = e.data || {};
       const was = playing; playing = !d.isPaused && d.position > 0;
-      if (playing && !was) $("bar").classList.remove("show");
+      if (playing && !was && !previewMode) $("bar").classList.remove("show");
+      if (d.duration && d.duration < 40000){
+        previewMode = true;
+        if (d.isPaused && d.position > 0 && d.position >= d.duration - 1500){ try { c.seek(0); c.play(); } catch(_){} }
+        $("bnote").innerHTML = `only a preview plays here &middot; <a href="${url(song)}" target="_blank" rel="noopener">full song on spotify &#8599;</a>`;
+        $("bar").classList.add("show","mini");
+      }
     });
     if (wantMusic) play();
   });
@@ -227,6 +235,7 @@ cv.addEventListener("pointercancel", up);
 cv.addEventListener("lostpointercapture", up);
 cv.addEventListener("contextmenu", e => e.preventDefault());
 cv.addEventListener("touchend", () => play(), {passive:true});
+cv.addEventListener("touchstart", e => { e.preventDefault(); }, {passive:false});
 addEventListener("keydown", e => { if ((e.key===" "||e.key==="Enter") && !e.repeat && e.target === document.body){ e.preventDefault(); holding = true; play(); } });
 addEventListener("keyup", e => { if (e.key===" "||e.key==="Enter") up(); });
 addEventListener("blur", up);
@@ -243,351 +252,494 @@ img.onload = () => {
     ghost = c;
   } catch(_){ ghost = null; }
 };
-const V = "4"; img.src = "photo.jpg?v=" + V;
+const V = "5"; img.src = "photo.jpg?v=" + V;
 
-// ---------- little photos that fall while they dance ----------
-const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=4`; return im; });
-const minis = []; let miniT = 3, miniN = 0, catches = 0, caught = null, dodge = 0, holdK = 0;
-function miniPhoto(m, w){
-  ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.rot || 0);
-  ctx.fillStyle = "#fff"; ctx.shadowColor = "rgba(0,0,0,.15)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
-  const pad = w*.07, iw = w - pad*2, h = iw + pad + w*.16;
-  ctx.fillRect(-w/2, -h/2, w, h); ctx.shadowColor = "transparent";
-  ctx.strokeStyle = "#d9d5d0"; ctx.lineWidth = 1; ctx.strokeRect(-w/2, -h/2, w, h);
-  const im = m.im;
-  if (im && im.complete && im.naturalWidth !== 0 || (im && im._i)){
-    const iwN = im.naturalWidth || im.width, ihN = im.naturalHeight || im.height, sz = Math.min(iwN, ihN);
-    try { ctx.drawImage(im, (iwN-sz)/2, (ihN-sz)/2, sz, sz, -iw/2, -h/2 + pad, iw, iw); } catch(_){}
-  } else { ctx.fillStyle = "#2a2420"; ctx.fillRect(-iw/2, -h/2 + pad, iw, iw); }
-  ctx.restore(); ctx.strokeStyle = INK;
-}
+// ---------- little photos ----------
+const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=${V}`; return im; });
+const minis = []; let miniT = 4, miniN = 0, catches = 0, caught = null, dodge = 0, holdK = 0, reachK = 0;
 
-// ---------- drawing ----------
+// ---------- drawing basics ----------
 const ctx = cv.getContext("2d");
 let W = 0, H = 0, dpr = 1;
 function sizeCanvas(){ dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
 addEventListener("resize", sizeCanvas); sizeCanvas();
-
 const INK = "#111", RED = "#d9473f";
 let boil = 0, lid = 0, AMP = 1;
 function rnd(n){ const x = Math.sin(n*127.1 + boil*311.7)*43758.5453; return x - Math.floor(x); }
 function J(){ lid++; return (rnd(lid)-.5)*2*AMP; }
-function wl(x1,y1,x2,y2){ ctx.beginPath(); for (let i=0;i<=3;i++){ const t=i/3, x=x1+(x2-x1)*t+J(), y=y1+(y2-y1)*t+J(); i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke(); }
+function wl(x1,y1,x2,y2){ ctx.beginPath(); for (let i=0;i<=2;i++){ const t=i/2, x=x1+(x2-x1)*t+J(), y=y1+(y2-y1)*t+J(); i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke(); }
 function wp(pts){ ctx.beginPath(); pts.forEach(([x,y],i)=>{ x+=J(); y+=J(); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke(); }
-function wc(cx,cy,r,from=0,to=Math.PI*2,fill){ const n = Math.max(10, Math.round(r*1.1)); const pts=[]; for(let i=0;i<=n;i++){ const a = from+(to-from)*i/n, rr = r*(1+J()*0.03); pts.push([cx+Math.cos(a)*rr, cy+Math.sin(a)*rr]); }
+function wc(cx,cy,r,from=0,to=Math.PI*2,fill){ const n = Math.max(10, Math.round(r*1.1)); const pts=[]; for(let i=0;i<=n;i++){ const a = from+(to-from)*i/n, rr = r*(1+J()*0.02); pts.push([cx+Math.cos(a)*rr, cy+Math.sin(a)*rr]); }
   if (fill){ ctx.fillStyle = fill; ctx.beginPath(); pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.fill(); } wp(pts); }
+function blob(pts, j=1){ ctx.beginPath(); pts.forEach(([x,y],i)=>{ x+=J()*j; y+=J()*j; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.closePath(); ctx.fill(); }
+const shadow = (x, y, rx, ry) => { ctx.fillStyle = "rgba(0,0,0,.07)"; ctx.beginPath(); ctx.ellipse(x, y, Math.max(2, rx), Math.max(1, ry), 0, 0, 7); ctx.fill(); };
 
-// one stick figure, feet at (x, fy), height S
+// two-bone reach: joint between a and b (bend picks which side the knee or elbow goes)
+function ik(a, b, L1, L2, bend){
+  let dx = b[0]-a[0], dy = b[1]-a[1], d = Math.hypot(dx, dy) || 1e-3;
+  const max = (L1 + L2)*.999; if (d > max){ b = [a[0]+dx/d*max, a[1]+dy/d*max]; dx = b[0]-a[0]; dy = b[1]-a[1]; d = max; }
+  const ux = dx/d, uy = dy/d, x = (d*d + L1*L1 - L2*L2)/(2*d), h = Math.sqrt(Math.max(0, L1*L1 - x*x));
+  return [[a[0] + ux*x - uy*h*bend, a[1] + uy*x + ux*h*bend], b];
+}
+
+// one figure. pose: face, lean, crouch, walk + ph (steps), air (feet off the floor), armsTo + armK, rot (whole body)
 function figure(o){
-  const S = o.S, legL = S*.36, tor = S*.31, hr = S*.1, armL = S*.29, f = o.face;
+  const S = o.S, f = o.face, legL = S*.36, tor = S*.31, hr = S*.1, ua = S*.15, fa = S*.14;
+  const cr = o.crouch || 0, lean = (o.lean || 0) + cr*.55, walk = o.walk || 0, ph = o.ph || 0, air = o.air || 0, fl = o.flare || 0;
   if (o.rot){ ctx.save(); ctx.translate(o.x, o.fy); ctx.rotate(o.rot); ctx.translate(-o.x, -o.fy); }
-  const hip = [o.x, o.fy-legL];
-  const neck = [hip[0] + (o.lean||0)*S*.08, hip[1]-tor];
-  const head = [neck[0] + (o.lean||0)*S*.05, neck[1]-hr*1.15 + (o.look||0)*0];
-  const fl = o.flare || 0;
+  const bob = walk*Math.abs(Math.sin(ph))*S*.012;
+  const hip = [o.x - f*cr*S*.04, o.fy - legL*(1 - .4*cr) + bob - air*S*.02];
+  const neck = [hip[0] + Math.sin(lean)*f*tor, hip[1] - Math.cos(lean)*tor];
+  const hl = lean*1.15 + (o.tilt || 0);
+  const head = [neck[0] + Math.sin(hl)*f*hr*1.15, neck[1] - Math.cos(hl)*hr*1.15];
+  // her long hair goes behind everything
   if (!o.plain && o.who === "r"){
-    // her long dark hair, behind her face and over her shoulders
     const pts = [];
-    for (let i=0;i<=14;i++){ const a = Math.PI*.92 + i*(Math.PI*1.16/14); pts.push([head[0]+Math.cos(a)*hr*1.14, head[1]+Math.sin(a)*hr*1.14]); }
-    pts.push([head[0]+hr*(1.12+fl), head[1]+hr*(1.3-fl*.4)], [head[0]+hr*(.95+fl*1.2), head[1]+hr*(1.95-fl*.5)], [head[0]+hr*.45, head[1]+hr*1.6], [head[0]-hr*.45, head[1]+hr*1.6], [head[0]-hr*(.95+fl*1.2), head[1]+hr*(1.95-fl*.5)], [head[0]-hr*(1.12+fl), head[1]+hr*(1.3-fl*.4)]);
-    ctx.fillStyle = INK; ctx.beginPath(); pts.forEach(([x,y],i)=>{ x+=J(); y+=J(); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.closePath(); ctx.fill();
+    for (let i=0;i<=12;i++){ const a = Math.PI*.92 + i*(Math.PI*1.16/12); pts.push([head[0]+Math.cos(a)*hr*1.13, head[1]+Math.sin(a)*hr*1.13]); }
+    const sw = -f*fl*hr*.9;
+    pts.push([head[0]+hr*1.1+sw*.5, head[1]+hr*1.2], [head[0]+hr*.9+sw, head[1]+hr*(1.85-fl*.4)], [head[0]+hr*.35+sw, head[1]+hr*1.55], [head[0]-hr*.35+sw, head[1]+hr*1.55], [head[0]-hr*.9+sw, head[1]+hr*(1.85-fl*.4)], [head[0]-hr*1.1+sw*.5, head[1]+hr*1.2]);
+    ctx.fillStyle = INK; blob(pts);
   }
-  const ph = o.ph || 0;
-  for (const s of [1,-1]){
-    const a = o.walking ? .3*Math.sin(ph)*s : .08*s;
-    const lift = o.walking ? Math.max(0, Math.sin(ph*s))*S*.025 : 0;
-    const kx = hip[0] + Math.sin(a)*legL*.5 + f*S*.014, ky = hip[1] + legL*.5;
-    const fx = hip[0] + Math.sin(a)*legL, fyy = o.fy - lift;
-    wp([hip,[kx,ky],[fx,fyy]]); wl(fx, fyy, fx + f*S*.055, fyy);
-  }
-  wl(hip[0],hip[1],neck[0],neck[1]);
-  const sh = [neck[0], neck[1] + S*.035];
-  if (o.armsTo){
-    o.armsTo.forEach(([tx,ty],k)=>{ const ex = (sh[0]+tx)/2, ey = Math.max(sh[1],ty) + S*(.05+k*.02); wp([sh,[ex,ey],[tx,ty]]); });
+  // legs
+  let feet;
+  if (air > 0){
+    feet = [0,1].map(i => { const back = -f*S*(.1 + .07*i + .22*fl), down = legL*(.72 + .12*fl - .1*i);
+      const st = [o.x + (i ? -1 : 1)*S*.045, o.fy];
+      return [lerp(st[0], hip[0] + back, air), lerp(st[1], hip[1] + down, air)]; });
   } else {
-    for (const s of [1,-1]){
-      const a = (o.walking ? -.3*Math.sin(ph)*s : .16*s) + (o.reach||0)*f*1.1;
-      wp([sh,[sh[0]+Math.sin(a)*armL*.5, sh[1]+Math.cos(a)*armL*.5],[sh[0]+Math.sin(a*1.15)*armL, sh[1]+Math.cos(a*1.15)*armL]]);
+    feet = [0,1].map(i => { const q = ph + i*Math.PI;
+      return [o.x + (i ? -1 : 1)*S*.045*(1 - walk) + f*Math.sin(q)*S*.12*walk + f*cr*S*.05, o.fy - Math.max(0, Math.cos(q))*S*.05*walk]; });
+  }
+  for (const ft of feet){ const [kn, fo] = ik(hip, ft, legL*.5, legL*.5, -f); wp([hip, kn, fo]); wl(fo[0], fo[1], fo[0] + f*S*.05, fo[1] + (air ? S*.01 : 0)); }
+  wl(hip[0], hip[1], neck[0], neck[1]);
+  // arms
+  const sh = [lerp(neck[0], hip[0], .12), lerp(neck[1], hip[1], .12)];
+  for (let i=0;i<2;i++){
+    const sw = walk ? -Math.sin(ph + i*Math.PI)*.55*walk : (i ? -.13 : .13);
+    const rch = (o.reach || 0);
+    const da = sw + rch*f*1.6;
+    let tgt = [sh[0] + Math.sin(da)*f*(ua+fa)*.93, sh[1] + Math.cos(da)*(ua+fa)*.93];
+    if (o.armsTo && o.armsTo[i]){ const k = o.armK ?? 1; tgt = [lerp(tgt[0], o.armsTo[i][0], k), lerp(tgt[1], o.armsTo[i][1], k)]; }
+    const bend = tgt[1] < sh[1] - S*.05 ? -f : f;
+    const [el, hd] = ik(sh, tgt, ua, fa, bend);
+    wp([sh, el, hd]);
+  }
+  // head
+  wc(head[0], head[1], hr, 0, Math.PI*2, "#fff");
+  if (!o.plain){
+    const fx = f*hr*.3, up = (o.look || 0)*hr*.13, lw = ctx.lineWidth;
+    ctx.fillStyle = INK; ctx.lineWidth = Math.max(1.1, lw*.55);
+    if (o.dazed){ for (const s of [-1,1]){ const ex = head[0]+fx+s*hr*.3, ey = head[1]-hr*.05; wl(ex-hr*.1,ey-hr*.1,ex+hr*.1,ey+hr*.1); wl(ex-hr*.1,ey+hr*.1,ex+hr*.1,ey-hr*.1); } }
+    else if (o.closed){ for (const s of [-1,1]) wc(head[0]+fx+s*hr*.3, head[1]-hr*.02, hr*.14, .25, Math.PI-.25); }
+    else { for (const s of [-1,1]) { ctx.beginPath(); ctx.arc(head[0]+fx+s*hr*.3, head[1]-hr*.08-up, Math.max(1.2, hr*.09), 0, 7); ctx.fill(); } }
+    if (o.laugh){ ctx.beginPath(); ctx.arc(head[0]+fx, head[1]+hr*.2, hr*.26, 0, Math.PI); ctx.closePath(); ctx.fill(); }
+    else if (o.smile) wc(head[0]+fx, head[1]+hr*.2, hr*.26, .35, Math.PI-.35);
+    else if (o.oh) wc(head[0]+fx, head[1]+hr*.42, hr*.12);
+    if (o.who === "n"){
+      // short regular hair with a bit of a fringe, and his clear glasses
+      const pts = [];
+      for (let i=0;i<=12;i++){ const a = Math.PI*1.02 + i*(Math.PI*.96/12); const rr = hr*(1.05 + .05*Math.sin(i/12*Math.PI)); pts.push([head[0]+Math.cos(a)*rr, head[1]+Math.sin(a)*rr]); }
+      pts.push([head[0]+hr*1.0, head[1]-hr*.08], [head[0]+f*hr*.75, head[1]-hr*.34], [head[0]+f*hr*.35, head[1]-hr*.44], [head[0]-f*hr*.05, head[1]-hr*.36], [head[0]-f*hr*.45, head[1]-hr*.46], [head[0]-hr*1.0, head[1]-hr*.08]);
+      blob(pts, .4);
+      ctx.lineWidth = Math.max(1, lw*.42);
+      const gx = head[0]+fx, gy = head[1]-hr*.08-up;
+      if (!o.dazed){ wc(gx - hr*.3, gy, hr*.2); wc(gx + hr*.3, gy, hr*.2); wl(gx - hr*.1, gy, gx + hr*.1, gy); }
+    } else {
+      // bangs with a side part, and hoop earrings
+      const pts = [];
+      for (let i=0;i<=12;i++){ const a = Math.PI + i*(Math.PI/12); pts.push([head[0]+Math.cos(a)*hr*1.07, head[1]+Math.sin(a)*hr*1.07]); }
+      pts.push([head[0]+hr*1.07, head[1]+hr*.15], [head[0]+hr*.55, head[1]-hr*.38], [head[0]-f*hr*.18, head[1]-hr*.5], [head[0]-hr*.55, head[1]-hr*.4], [head[0]-hr*1.07, head[1]+hr*.15]);
+      blob(pts, .5);
+      ctx.lineWidth = Math.max(1, lw*.42); ctx.strokeStyle = "#fff";
+      for (const s2 of [-1,1]) wc(head[0]+s2*hr*1.0, head[1]+hr*.48, hr*.15);
+      ctx.strokeStyle = INK;
     }
-  }
-  wc(head[0],head[1],hr,0,Math.PI*2,"#fff");
-  if (o.plain){ if (o.rot) ctx.restore(); return; }
-  const fx = f*hr*.32, up = (o.look||0)*hr*.12, lw = ctx.lineWidth;
-  ctx.fillStyle = INK; ctx.lineWidth = Math.max(1.2, lw*.6);
-  if (o.dazed){ for (const s of [-1,1]){ const ex = head[0]+fx+s*hr*.3, ey = head[1]-hr*.05; wl(ex-hr*.1,ey-hr*.1,ex+hr*.1,ey+hr*.1); wl(ex-hr*.1,ey+hr*.1,ex+hr*.1,ey-hr*.1); } }
-  else if (o.closed){ for (const s of [-1,1]) wc(head[0]+fx+s*hr*.3, head[1]-hr*.02, hr*.15, .2, Math.PI-.2); }
-  else { for (const s of [-1,1]) { ctx.beginPath(); ctx.arc(head[0]+fx+s*hr*.3, head[1]-hr*.08-up, Math.max(1.2, hr*.09), 0, 7); ctx.fill(); } }
-  if (o.smile) wc(head[0]+fx, head[1]+hr*.22, hr*.28, .35, Math.PI-.35);
-  else if (o.oh) wc(head[0]+fx, head[1]+hr*.42, hr*.12);
-  ctx.lineWidth = lw;
-  if (o.who === "n"){
-    // messy curls on top, clear glasses
-    ctx.fillStyle = INK;
-    for (let i=0;i<9;i++){ const a = Math.PI*.97 + i*(Math.PI*1.06/8); ctx.beginPath(); ctx.arc(head[0]+Math.cos(a)*hr*1.0+J()*.4, head[1]+Math.sin(a)*hr*1.0+J()*.4, hr*.25, 0, 7); ctx.fill(); }
-    for (let i=0;i<5;i++){ const a = Math.PI*1.18 + i*(Math.PI*.64/4); ctx.beginPath(); ctx.arc(head[0]+Math.cos(a)*hr*1.28+J()*.4, head[1]+Math.sin(a)*hr*1.28+J()*.4, hr*.22, 0, 7); ctx.fill(); }
-    ctx.lineWidth = Math.max(1, lw*.45);
-    const gx = head[0]+fx, gy = head[1]-hr*.08-up;
-    wc(gx - hr*.3, gy, hr*.21); wc(gx + hr*.3, gy, hr*.21); wl(gx - hr*.09, gy, gx + hr*.09, gy);
     ctx.lineWidth = lw;
-  } else {
-    // her bangs with a side part, and hoop earrings
-    const pts = [];
-    for (let i=0;i<=12;i++){ const a = Math.PI + i*(Math.PI/12); pts.push([head[0]+Math.cos(a)*hr*1.07, head[1]+Math.sin(a)*hr*1.07]); }
-    pts.push([head[0]+hr*1.07, head[1]+hr*.15], [head[0]+hr*.55, head[1]-hr*.38], [head[0]-f*hr*.18, head[1]-hr*.5], [head[0]-hr*.55, head[1]-hr*.4], [head[0]-hr*1.07, head[1]+hr*.15]);
-    ctx.fillStyle = INK; ctx.beginPath(); pts.forEach(([x,y],i)=>{ x+=J()*.5; y+=J()*.5; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.closePath(); ctx.fill();
-    ctx.lineWidth = Math.max(1, lw*.45); ctx.strokeStyle = "#fff";
-    for (const s2 of [-1,1]) wc(head[0]+s2*hr*1.0, head[1]+hr*.48, hr*.15);
-    ctx.strokeStyle = INK; ctx.lineWidth = lw;
   }
   if (o.rot) ctx.restore();
+  return {hip, neck, head, sh};
 }
 function heartPts(x,y,s){ const pts=[]; for(let i=0;i<=22;i++){ const t=i/22*Math.PI*2; pts.push([x+s*Math.sin(t)**3, y-s*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/16]); } return pts; }
 function star(x,y,r){ for (let k=0;k<3;k++){ const a = k*Math.PI/3; wl(x-Math.cos(a)*r, y-Math.sin(a)*r, x+Math.cos(a)*r, y+Math.sin(a)*r); } }
 
-const notes = [], hearts = [], puffs = [];
-let noteT = 0, heartT = 0, lastFace = 1;
-const ease = t => t<.5 ? 4*t*t*t : 1 - (-2*t+2)**3/2;
+function miniPhoto(m, w){
+  const pad = w*.07, iw = w - pad*2, h = iw + pad + w*.16;
+  ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.rot || 0);
+  ctx.fillStyle = "rgba(0,0,0,.12)"; ctx.fillRect(-w/2 + 2, -h/2 + 3, w, h);
+  ctx.fillStyle = "#fff"; ctx.fillRect(-w/2, -h/2, w, h);
+  ctx.strokeStyle = "#d9d5d0"; ctx.lineWidth = 1; ctx.strokeRect(-w/2, -h/2, w, h);
+  const im = m.im;
+  const ok = im && ((im.complete && im.naturalWidth) || im._i);
+  if (ok){ const iwN = im.naturalWidth || im.width, ihN = im.naturalHeight || im.height, sz = Math.min(iwN, ihN);
+    try { ctx.drawImage(im, (iwN-sz)/2, (ihN-sz)/2, sz, sz, -iw/2, -h/2 + pad, iw, iw); } catch(_){} }
+  else { ctx.fillStyle = "#2a2420"; ctx.fillRect(-iw/2, -h/2 + pad, iw, iw); }
+  ctx.restore(); ctx.strokeStyle = INK;
+}
 
-let last = performance.now(), T = 0;
+const notes = [], hearts = [], puffs = [];
+let noteT = 0, heartT = 0, lastFace = 1, gaitPh = 0, walkAmt = 0, pathT = 0, pathRate = 1, ev = null, evDone = false;
+const ease = t => t<.5 ? 4*t*t*t : 1 - (-2*t+2)**3/2;
+const easeOut = t => 1 - (1 - clamp(t))**3;
+const seg = (t, a, b) => smooth((t - a)/(b - a));
+function dust(x, y, n, S, dir){ for (let i=0;i<n;i++) puffs.push({x: x + (Math.random()-.5)*S*.2, y, vx: (dir || (Math.random()<.5?-1:1))*(30 + Math.random()*110), vy: -(8 + Math.random()*40), t: 0, r: S*(.03 + Math.random()*.035)}); }
+
+let last = performance.now(), T = 0, shakeT = 0, shakeAmt = 0;
 function frame(now){
-  const dt = Math.min(.05, (now-last)/1000); last = now; T += dt;
+  const dt = Math.min(.05, Math.max(0, (now-last)/1000)); last = now; T += dt;
   if (holding && p < 1) p = Math.min(1, p + dt/10);
   if (p >= 1) danceT += dt;
   $("hint").style.setProperty("--p", p.toFixed(3));
   if (p > .12) $("hint").classList.add("gone");
   if (!replay) TEXT.room.forEach((_,i)=>{ if (p >= Math.min(1, .05 + i*.33) && asked <= i){ asked = i+1; roomQ.push(i); pumpRoom(); } });
-  // when the words are done, the photo comes
-  if (!replay && !story && typedRoom >= TEXT.room.length && !roomBusy && danceT > 4){ storyWait += dt; if (storyWait > 2.5) story = {t:0, hit:null}; }
+  if (!replay && !story && !(ev && !ev.over) && typedRoom >= TEXT.room.length && !roomBusy && danceT > 4){ storyWait += dt; if (storyWait > 2.5) story = {t:0, hit:null}; }
   if (story) story.t += dt;
+  if (ev) ev.t += dt;
   draw(dt);
   requestAnimationFrame(frame);
 }
+function shake(a){ shakeT = .4; shakeAmt = a; }
 
 function draw(dt){
-  boil = Math.floor(T/0.14) % 3; lid = 0;
+  boil = Math.floor(T/0.16) % 3; lid = 0;
+  let sx = 0, sy = 0;
+  if (shakeT > 0){ shakeT -= dt; const m = shakeAmt*clamp(shakeT/.4); sx = (Math.random()-.5)*m; sy = (Math.random()-.5)*m; }
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle = "#fff"; ctx.fillRect(0,0,W,H);
+  ctx.setTransform(dpr,0,0,dpr,sx*dpr,sy*dpr);
   ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = INK;
-  const Sfull = Math.min(H*.26, W*.4);
-  const beat = 60/SONGS[song].bpm;
-  const e = ease(p);
-  const z = .06 + .94*e;
-  const S = Sfull*z;
-  AMP = Math.max(.35, S/150);
-  ctx.lineWidth = Math.max(1.6, S/46);
+  const Sfull = Math.min(H*.25, W*.47, 260);
+  const beat = 60/SONGS[song].bpm, bar = beat*3;
+  const e = ease(p), z = .06 + .94*e, S = Sfull*z;
+  AMP = Math.max(.25, S/260);
+  ctx.lineWidth = Math.max(1.6, S/48);
+  walkAmt += ((holding && p < 1 ? 1 : 0) - walkAmt)*Math.min(1, dt*5);
+  gaitPh += dt*5.2*walkAmt;
 
-  // where the photo will stand, and the floor for that part
-  const floorStage = H*.56;
-  const phW = Math.min(W*.56, Sfull*1.8, 420), phH = phW*.06 + (phW*.88)*.75 + phW*.17;
-  const phX = Math.min(W*.7, W - phW/2 - 14);
-  const phL = phX - phW/2;
-
-  // the couple's path: center while approaching, then a slow waltz around the screen
-  const w = clamp(danceT/4), ww = smooth(w);
-  const om = 2*Math.PI/34;
-  const ax = Math.max(0, W/2 - Sfull*.45 - 10), ay = Math.min(H*.08, 70);
-  let cx = W/2 + ww*ax*Math.sin(danceT*om);
-  let fy = H*.6 + ww*ay*Math.sin(2*danceT*om) + S*.5;
-
-  // camera spins as it starts zooming in
-  const spin = p < 1 ? 1.9*(1 - smooth(p/.6)) : 0;
-  ctx.save(); ctx.translate(W/2, H*.6); ctx.rotate(spin); ctx.translate(-W/2, -H*.6);
-
+  // ---- they find each other (camera spins as it zooms in) ----
   if (p < 1){
-    ctx.fillStyle = "rgba(0,0,0,.07)";
-    ctx.beginPath(); ctx.ellipse(cx, fy + 2, Math.max(4, S*.45*(.4+.6*e)), Math.max(1.5, S*.05), 0, 0, 7); ctx.fill();
-    const sep = (W*.6)*(1-e) + (Sfull*.34)*e;
+    const cx = W/2, fy = H*.62 + S*.5;
+    const spin = 1.9*(1 - smooth(p/.6));
+    ctx.save(); ctx.translate(W/2, H*.62); ctx.rotate(spin); ctx.translate(-W/2, -H*.62);
+    shadow(cx, fy + 2, S*.45*(.4+.6*e), S*.05);
+    const sep = (W*.6)*(1-e) + (Sfull*.36)*e;
     const nx = cx - sep/2, rx = cx + sep/2;
-    const ph = (T/beat)*Math.PI*.5;
     if (S < 16){
       ctx.fillStyle = INK;
-      for (const x of [nx, rx]) { ctx.beginPath(); ctx.arc(x + J()*.3, fy - S*.5, Math.max(2.6, S*.2), 0, 7); ctx.fill(); }
+      for (const x of [nx, rx]) { ctx.beginPath(); ctx.arc(x, fy - S*.5, Math.max(2.6, S*.2), 0, 7); ctx.fill(); }
     } else {
-      const reach = Math.max(0, (p - .85)/.15)*.6;
-      figure({S, x:nx, fy, face:1, who:"n", walking: holding, ph, reach, plain:true});
-      figure({S, x:rx, fy, face:-1, who:"r", walking: holding, ph: ph + Math.PI*.5, reach, plain:true});
+      const reach = Math.max(0, (p - .85)/.15)*.5;
+      figure({S, x:nx, fy, face:1, who:"n", walk: walkAmt, ph: gaitPh, reach, plain:true});
+      figure({S:S*.92, x:rx, fy, face:-1, who:"r", walk: walkAmt, ph: gaitPh + 1.3, reach, plain:true});
     }
     ctx.restore();
     floaters(dt, S);
     return;
   }
-  ctx.restore();
+
+  // ---- layout for the photo part ----
+  const floorStage = H*.55;
+  const phW = Math.min(W*.6, Sfull*2.1, 460), phH = phW*.06 + (phW*.88)*.75 + phW*.17;
+  const phX = W - phW/2 - Math.max(10, W*.03);
+  const phL = phX - phW/2;
+
+  // ---- the waltz path (frozen while something happens) ----
+  const evOn = ev && !ev.over;
+  pathRate += ((evOn ? 0 : 1) - pathRate)*Math.min(1, dt*2.2);
+  if (!story) pathT += dt*pathRate;
+  const ww = smooth(clamp(danceT/4));
+  const om = 2*Math.PI/36;
+  const ax = Math.max(0, W/2 - Sfull*.5 - 8), ay = Math.min(H*.07, 60);
+  let cx = W/2 + ww*ax*Math.sin(pathT*om);
+  let fy = H*.63 + ww*ay*Math.sin(2*pathT*om) + S*.5;
 
   const st = story ? story.t : -1;
-  // settle: they drift to where the photo is about to land
   const k = story ? smooth(st/3) : 0;
   cx = lerp(cx, phX, k); fy = lerp(fy, floorStage, k);
-  const Sd = S*(1 - .2*k);   // they step back a little so the photo has room
+  const Sd = S*(1 - .26*k), Sr = Sd*.9;
+  const mw = Sd*.56;
 
-  // photo slides in from the right
+  // ---- big photo comes in after the words ----
   let pX = W + phW, pRot = -.04, pLift = 0, dev = 0, showPhoto = false;
   if (story && st >= 3){
     showPhoto = true;
     $("lines").classList.add("fade");
-    if (story.hit === null){
-      // heavy and fast, leaning back as it barrels in
-      const v = Math.max(W*1.15, 480), a = st - 3;
-      pX = W + phW*.6 - v*a - 60*a*a; pRot = .05;
-    } else {
-      // slams to a stop, rocks and settles
-      const a = st - story.hit, u = clamp(a/.8);
-      pX = lerp(story.hitX, phX, 1 - (1-u)**3);
-      pRot = -.04 + .11*Math.exp(-3.4*a)*Math.cos(a*10.5);
-      pLift = Math.abs(Math.sin(a*9))*Math.exp(-5*a)*Sfull*.06;
-    }
+    if (story.hit === null){ const v = Math.max(W*1.2, 480), a = st - 3; pX = W + phW*.6 - v*a - 70*a*a; pRot = .05; }
+    else { const a = st - story.hit, u = clamp(a/.8); pX = lerp(story.hitX, phX, easeOut(u)); pRot = -.04 + .11*Math.exp(-3.4*a)*Math.cos(a*10.5); pLift = Math.abs(Math.sin(a*9))*Math.exp(-5*a)*Sfull*.06; }
   }
 
-  // the waltz pose (also used while settling)
-  const bar = beat*3;
-  const th = danceT*2*Math.PI/(bar*8);
+  // ---- waltz pose ----
+  const th = pathT*2*Math.PI/(bar*8);
   const gs = Sd*.21*(.4 + .6*ww);
   let c = Math.cos(th*ww), sn = Math.sin(th*ww);
   c = lerp(c, 1, k); sn = lerp(sn, 0, k);
-  // every few bars she spins under his arm (they open up side by side for it)
-  const cyc = bar*8, tc = danceT % cyc, tw = story ? 0 : smooth((tc - bar*5)/(bar*.5)) * (1 - smooth((tc - bar*7.4)/(bar*.5))) * ww;
-  // photos falling: they dodge most, and catch a couple
-  if (!story && ww > .6){
+  const cyc = bar*8, tc = pathT % cyc, tw = (story || evOn) ? 0 : smooth((tc - bar*5)/(bar*.5)) * (1 - smooth((tc - bar*7.4)/(bar*.5))) * ww;
+
+  // ---- falling photos: dodge most, catch a couple ----
+  if (!story && !evOn && ww > .6){
     miniT -= dt;
     if (miniT <= 0){
-      miniT = 2.4 + Math.random()*1.8;
+      miniT = 2.6 + Math.random()*1.8;
       const catchable = catches < 2 && miniN % 4 === 2 && !caught;
-      const v = Sd*(.5 + Math.random()*.15), tArrive = (fy - Sd*1.05 + 50)/v;
-      const tx = catchable ? W/2 + ax*Math.sin((danceT + tArrive)*om) : Sd*.25 + Math.random()*(W - Sd*.5);
-      minis.push({x: tx, y: -50, v, ph: Math.random()*6, r0: (Math.random()-.5)*.5, t: 0, im: minImgs[miniN % minImgs.length], catchable});
+      const v = Sd*(.5 + Math.random()*.12), tArrive = (fy - Sd*1.15 + 60)/v;
+      const tx = catchable ? W/2 + ax*Math.sin((pathT + tArrive)*om) : mw*.6 + Math.random()*(W - mw*1.2);
+      minis.push({x: tx, y: -60, v, ph: Math.random()*6, r0: (Math.random()-.5)*.5, t: 0, im: minImgs[miniN % minImgs.length], mode: catchable ? "catch" : "fall"});
       miniN++;
     }
   }
-  let dT = 0;
+  let dT = 0, incoming = 0;
   for (const m of minis){
-    if (m.held) continue;
-    m.t += dt; m.y += m.v*dt; m.x += Math.sin(m.t*1.5 + m.ph)*Sd*.22*dt; m.rot = m.r0 + .35*Math.sin(m.t*1.2 + m.ph);
-    if (!story && !m.catchable && m.y > fy - Sd*2.1 && m.y < fy - Sd*.2 && Math.abs(m.x - cx) < Sd*.55) dT += (cx >= m.x ? 1 : -1)*Sd*.5;
-    if (!story && m.catchable && !caught && !m.done && m.y >= fy - Sd*1.12 && Math.abs(m.x - cx) < Sd*.7){ m.held = true; m.holdT = 0; caught = m; catches++; }
+    if (m.mode === "held" || m.mode === "drop" || m.mode === "floor" || m.mode === "hand") continue;
+    m.t += dt;
+    if (m.mode === "toss" || m.mode === "fling"){ m.vy += Sd*(m.mode === "fling" ? 7 : 3)*dt; m.x += m.vx*dt; m.y += m.vy*dt; m.rot += m.vr*dt; continue; }
+    m.y += m.v*dt; m.x += Math.sin(m.t*1.5 + m.ph)*Sd*.2*dt; m.rot = m.r0 + .35*Math.sin(m.t*1.2 + m.ph);
+    if (!story && !evOn && m.mode === "fall" && m.y > fy - Sd*2.2 && m.y < fy - Sd*.2 && Math.abs(m.x - cx) < Sd*.6) dT += (cx >= m.x ? 1 : -1)*Sd*.55;
+    if (m.mode === "catch" && !story){
+      if (m.y > fy - Sd*2.6) incoming = 1;
+      if (!caught && m.y >= fy - Sd*1.2 && Math.abs(m.x - cx) < Sd*.8){ m.mode = "held"; m.holdT = 0; caught = m; catches++; }
+    }
   }
-  for (let i=minis.length-1;i>=0;i--) if (minis[i].y > H + 80) minis.splice(i,1);
-  dodge += (dT - dodge)*Math.min(1, dt*3.5);
-  if (!story) cx = clamp(cx + dodge, Sd*.45, W - Sd*.45);
-  if (caught){ caught.holdT += dt; if (caught.holdT > 2.8 || story){ caught.held = false; caught.done = true; caught.catchable = false; caught.v = Sd*1.1; caught = null; } }
+  for (let i=minis.length-1;i>=0;i--){ const m = minis[i]; if (m.y > H + 120 || m.x < -200 || m.x > W + 200) minis.splice(i,1); }
+  dodge += (dT - dodge)*Math.min(1, dt*3);
+  if (!story && !evOn) cx = clamp(cx + dodge, Sd*.5, W - Sd*.5);
+  reachK += ((incoming && !caught ? 1 : 0) - reachK)*Math.min(1, dt*4);
+  if (caught){ caught.holdT += dt; if (caught.holdT > 2.6 || story || evOn){ caught.mode = "toss"; caught.vx = lastFace*Sd*1.4; caught.vy = -Sd*1.8; caught.vr = 3*lastFace; caught = null; } }
   holdK += ((caught ? 1 : 0) - holdK)*Math.min(1, dt*5);
+
+  // ---- the special moment: one lands between them ----
+  if (!ev && !evDone && !story && !caught && pathT > 17 && tw < .01 && ww >= 1){
+    const ns = (cx - c*gs) < cx ? -1 : 1;
+    const ecx = clamp(cx, Sd*.95, W - Sd*.95);   // keep room on both sides for the knock back
+    ev = {t: 0, ns, cx: ecx, fy, n0: cx - c*gs, r0: cx + c*gs, over: false};
+    minis.push({x: ecx, y: -60, rot: 0, im: minImgs[(miniN++) % minImgs.length], mode: "drop", t: 0});
+    ev.m = minis[minis.length - 1];
+  }
+
   { const cs = Math.sign(c) || 1, kk = Math.max(tw, holdK); c = lerp(c, cs, kk); sn = lerp(sn, 0, kk); }
   const nx = cx - c*gs, rx = cx + c*gs;
 
   if (story && story.hit === null && showPhoto && pX - phW/2 <= rx + Sd*.14){
-    story.hit = st; story.hitX = pX;
-    for (let i=0;i<9;i++) puffs.push({x: phL - Sd*.1 - Math.random()*Sd*.25, y: floorStage, vx: -(40 + Math.random()*120), vy: -(10 + Math.random()*40), t: 0, r: Sd*(.03 + Math.random()*.04)});
-  }
-  if (story && story.hit !== null){ const a = st - story.hit; if (a < .45){ const m = (1 - a/.45)*Sfull*.05; ctx.setTransform(dpr,0,0,dpr,(Math.random()-.5)*m*dpr,(Math.random()-.5)*m*dpr); } }
-
-  if (!story || story.hit === null){
-    let face = Math.sign(rx - nx) || lastFace; if (Math.abs(c) < .12) face = lastFace; lastFace = face;
-    const beatIn = (danceT/beat) % 3;
-    const bob = (beatIn < 1 ? Math.sin(beatIn*Math.PI) : 0)*Sd*.015;
-    const ph = (danceT/beat)*Math.PI*.5;
-    const tilt = (.04*Math.sin(danceT*2*Math.PI/(bar*4)) + .04*ww*Math.cos(danceT*om))*(1-k);
-    ctx.fillStyle = "rgba(0,0,0,.07)";
-    ctx.beginPath(); ctx.ellipse(cx, fy + 2, Sd*.45, Sd*.05, 0, 0, 7); ctx.fill();
-    ctx.save(); ctx.translate(cx, fy); ctx.rotate(tilt); ctx.translate(-cx, -fy);
-    const yb = fy - bob, hipY = yb - Sd*.36, neckY = yb - Sd*.67;
-    const n = {S:Sd, x:nx, fy:yb, face, who:"n", lean:.45*face, closed:true, smile:true, walking:true, ph,
-      armsTo:[[rx - face*Sd*.05, hipY - Sd*.06],[rx - face*Sd*.02, hipY - Sd*.12]]};
-    const r = {S:Sd, x:rx, fy:yb, face:-face, who:"r", lean:-.45*face, closed:true, smile:true, walking:true, ph: ph + Math.PI,
-      armsTo:[[nx + face*Sd*.07, neckY + Sd*.04],[nx + face*Sd*.09, neckY + Sd*.07]]};
-    if (tw > .01){
-      const spinA = clamp((tc - bar*5.2)/(bar*2.2))*Math.PI*4;
-      r.face = Math.cos(spinA) >= 0 ? -face : face; r.flare = tw*Math.abs(Math.sin(spinA));
-      const hand = [rx - face*Sd*.04, yb - Sd*(1.08 + .06*tw)];
-      n.armsTo = [hand, [rx - face*Sd*.05, hipY - Sd*.06]];
-      r.armsTo = [hand, [rx + face*Sd*.22, neckY + Sd*.12]];
-      r.lean = 0; n.lean = .2*face;
-    }
-    if (caught){
-      // he holds it up and they both look
-      const hx = cx, hy = fy - Sd*1.12;
-      caught.x = lerp(caught.x, hx, .25); caught.y = lerp(caught.y, hy - Sd*.12, .25); caught.rot = .06*Math.sin(T*3);
-      n.armsTo = [[hx - face*Sd*.03, hy], [rx - face*Sd*.05, hipY - Sd*.06]];
-      r.armsTo = [[hx + face*Sd*.03, hy + Sd*.04], [nx + face*Sd*.07, neckY + Sd*.04]];
-      n.closed = r.closed = false; n.look = r.look = 1; n.lean = r.lean = 0;
-    }
-    const dA = Math.abs(sn)*ww*(1 - Math.max(tw, holdK)), back = sn > 0 ? n : r, front = sn > 0 ? r : n;
-    back.S = Sd*(1 - .15*dA); back.fy = yb - Sd*.09*dA;
-    front.S = Sd*(1 + .06*dA); front.fy = yb + Sd*.03*dA;
-    for (const m of minis) if (!m.held) miniPhoto(m, Sd*.42);
-    figure(back); figure(front);
-    ctx.restore();
-    if (caught) miniPhoto(caught, Sd*.42);
-    if (!story){
-      heartT -= dt; if (heartT <= 0){ heartT = bar*2.2; hearts.push({x: cx + (Math.random()-.5)*Sd*.4, y: fy - Sd*1.1, t: 0}); }
-      noteT -= dt; if (noteT <= 0){ noteT = beat*4; notes.push({x: cx + (Math.random()<.5?-1:1)*Sd*.35, y: fy - Sd*.9, t: 0, d: Math.random()<.5?-1:1}); }
-    }
-  } else {
-    // knocked over, get up, go see what it is
-    const h = st - story.hit, S2 = Sd;
-    const nx0 = story.nx0 ?? (story.nx0 = nx), rx0 = story.rx0 ?? (story.rx0 = rx);
-    const rise = smooth((h-1.9)/.8), walkK = smooth((h-2.7)/2);
-    // sent flying: up, over and down with a little bounce (she gets hit first, then him)
-    const fr = clamp(h/.55), fn = clamp((h-.08)/.55);
-    const lift = (f, d) => { const b = h - d - .55; return Math.sin(Math.PI*f)*S2*.3*(1 - f*.3) + (b > 0 && b < .25 ? Math.sin(Math.PI*b/.25)*S2*.06 : 0); };
-    const fall = fr;
-    const rLand = phL - S2*.08, nLand = rLand - S2*.38;
-    const rSpot = phL - S2*.22, nSpot = phL - S2*.62;
-    const nX = h < 2.7 ? lerp(nx0, nLand, 1-(1-fn)**2) : lerp(nLand, nSpot, walkK);
-    const rX = h < 2.7 ? lerp(rx0, rLand, 1-(1-fr)**2) : lerp(rLand, rSpot, walkK);
-    const rRot = -1.55*smooth(fr*1.15)*(1-rise), nRot = -1.55*smooth(fn*1.15)*(1-rise);
-    const walking = h > 2.7 && h < 4.7;
-    const depth = fn*(1 - walkK), nFy = floorStage - S2*.15*depth - lift(fn,.08), nS = S2*(1 - .1*depth);
-    const rFy = floorStage - lift(fr,0);
-    const ph = T*5;
-    const lying = h > .55 && h < 2.2;
-    const shaking = h > 4.7 && h < 6.9;
-    const together = h > 8.5;
-    ctx.fillStyle = "rgba(0,0,0,.07)";
-    for (const [x,y] of [[nX,floorStage - S2*.15*depth],[rX,floorStage]]){ ctx.beginPath(); ctx.ellipse(x - (lying ? S2*.4 : 0), y + 2, S2*(lying ? .5 : .2), S2*.04, 0, 0, 7); ctx.fill(); }
-    const sway = together ? .03*Math.sin(T*2*Math.PI/(bar*2)) : 0;
-    const handY = floorStage - S2*.4, mid = (nX + rX)/2;
-    figure({S:nS, x:nX, fy:nFy, face: 1, who:"n", rot: nRot + sway, walking, ph,
-      dazed: lying, oh: !lying && h < 4.7, smile: h >= 4.7, look: h > 4.7 ? 1 : 0, closed: together,
-      armsTo: together ? [[mid - S2*.02, handY],[mid, handY + S2*.02]] : null});
-    figure({S:S2, x:rX, fy:rFy, face: together ? -1 : 1, who:"r", rot: rRot - sway, walking, ph: ph + Math.PI,
-      dazed: lying, oh: !lying && h < 4.7, smile: h >= 4.7, look: h > 4.7 ? 1 : 0, closed: together,
-      armsTo: shaking ? [[phL + 4, floorStage - S2*.55],[phL + 4, floorStage - S2*.64]] : together ? [[mid + S2*.02, handY],[mid, handY + S2*.02]] : null});
-    if (lying){ ctx.lineWidth = Math.max(1.2, S/80); for (const [x,i] of [[nX,0],[rX,1]]){ const a = T*3 + i*2; const yy = i ? floorStage : nFy; star(x - S2*.85 + Math.cos(a)*S2*.12, yy - S2*.2 + Math.sin(a)*S2*.05, S2*.03); star(x - S2*.85 + Math.cos(a+2.1)*S2*.12, yy - S2*.2 + Math.sin(a+2.1)*S2*.05, S2*.025); } ctx.lineWidth = Math.max(1.6, S/46); }
-    if (shaking) pRot = -.04 + .06*Math.sin(h*26)*(1 - (h-4.7)/2.2);
-    dev = clamp((h - 4.9)/6);
-    if (!msgStarted && h > 7.6){ msgStarted = true; $("msg").style.top = (floorStage + 18) + "px"; typeRun++; runMsg(); }
-    if (together){ heartT -= dt; if (heartT <= 0){ heartT = bar*2.5; hearts.push({x: mid, y: floorStage - S2*1.1, t: 0}); } }
+    story.hit = st; story.hitX = pX; dust(phL - Sd*.15, floorStage, 10, Sd, -1); shake(Sfull*.06);
   }
 
+  // minis behind the dancers
+  for (const m of minis) if (m.mode !== "held" && m.mode !== "hand") miniPhoto(m, mw);
+
+  if (evOn || (ev && ev.t < 9.6 && !story)) drawMoment(dt, Sd, Sr, beat, ww, cx, fy, c, sn, nx, rx);
+  else if (!story || story.hit === null) drawWaltz(dt, Sd, Sr, beat, bar, ww, cx, fy, c, sn, nx, rx, tw, tc, k, om);
+  else drawAftermath(dt, Sd, Sr, bar, floorStage, phL, nx, rx, st, (r)=>{ pRot = r; }, (d)=>{ dev = d; });
+
+  for (const m of minis) if (m.mode === "held" || m.mode === "hand") miniPhoto(m, mw);
   if (showPhoto) polaroid(pX, floorStage - pLift, phW, phH, pRot, dev);
   floaters(dt, S);
 }
 
+function waltzPoses(Sd, Sr, beat, ww, cx, fy, c, sn, nx, rx){
+  let face = Math.sign(rx - nx) || lastFace; if (Math.abs(c) < .12) face = lastFace; lastFace = face;
+  const yb = fy, nHip = yb - Sd*.36, rHip = yb - Sr*.36, nNeck = yb - Sd*.67;
+  const ph = (pathT/beat)*Math.PI*.5;
+  const hold = smooth(clamp(danceT/1.4));
+  const n = {S:Sd, x:nx, fy:yb, face, who:"n", lean:.12*face/Math.abs(face||1), closed:true, smile:true, walk:.45, ph, armK: hold,
+    armsTo:[[rx - face*Sr*.06, rHip - Sr*.05],[rx - face*Sr*.03, rHip - Sr*.11]]};
+  const r = {S:Sr, x:rx, fy:yb, face:-face, who:"r", lean:.12, closed:true, smile:true, walk:.45, ph: ph + Math.PI, armK: hold,
+    armsTo:[[nx + face*Sd*.06, nNeck + Sd*.05],[nx + face*Sd*.08, nNeck + Sd*.08]]};
+  return {n, r, face, yb, nHip, rHip, nNeck};
+}
+
+function drawWaltz(dt, Sd, Sr, beat, bar, ww, cx, fy, c, sn, nx, rx, tw, tc, k, om){
+  const P = waltzPoses(Sd, Sr, beat, ww, cx, fy, c, sn, nx, rx), {n, r, face, yb, rHip, nNeck} = P;
+  const beatIn = (pathT/beat) % 3;
+  const bob = (beatIn < 1 ? Math.sin(beatIn*Math.PI) : 0)*Sd*.014;
+  n.fy = r.fy = yb - bob;
+  const tilt = (.035*Math.sin(pathT*2*Math.PI/(bar*4)) + .03*ww*Math.cos(pathT*om))*(1-k);
+  if (tw > .01){
+    const spinA = clamp((tc - bar*5.2)/(bar*2.2))*Math.PI*4;
+    r.face = Math.cos(spinA) >= 0 ? -face : face; r.flare = tw*Math.abs(Math.sin(spinA));
+    const hand = [rx - face*Sd*.04, yb - Sd*(1.06 + .06*tw)];
+    n.armsTo = [hand, n.armsTo[1]]; r.armsTo = [hand, [rx + face*Sr*.24, yb - Sr*.62]]; r.armK = n.armK = 1;
+    r.lean = 0; n.lean = .05;
+  }
+  // reaching up for a photo that's coming, then holding it up for her to see
+  if (reachK > .01 && !caught){ n.armsTo = [[cx + face*Sd*.02, fy - Sd*1.2], n.armsTo[1]]; n.armK = 1; n.armsTo[0] = [lerp(n.armsTo[1][0], cx, reachK), lerp(n.armsTo[1][1], fy - Sd*1.2, reachK)]; n.closed = false; n.look = reachK; }
+  if (caught){
+    const hx = cx, hy = fy - Sd*1.15 - Sd*.04*Math.sin(Math.min(1, caught.holdT*3)*Math.PI);
+    const kk = 1 - Math.exp(-dt*14);
+    caught.x = lerp(caught.x, hx, kk); caught.y = lerp(caught.y, hy - mwOf(Sd)*.55, kk); caught.rot = .06*Math.sin(T*3);
+    n.armsTo = [[hx - face*Sd*.03, hy], n.armsTo[1]]; r.armsTo = [[hx + face*Sd*.03, hy + Sd*.04], r.armsTo[1]];
+    n.armK = r.armK = 1; n.closed = r.closed = false; n.look = r.look = 1; n.lean = r.lean = 0; r.laugh = true;
+  }
+  const dA = Math.abs(sn)*ww*(1 - Math.max(tw, holdK)), back = sn > 0 ? n : r, front = sn > 0 ? r : n;
+  back.S *= (1 - .15*dA); back.fy -= Sd*.09*dA;
+  front.S *= (1 + .06*dA); front.fy += Sd*.03*dA;
+  shadow(cx, fy + 2, Sd*.48, Sd*.05);
+  ctx.save(); ctx.translate(cx, fy); ctx.rotate(tilt); ctx.translate(-cx, -fy);
+  figure(back); figure(front);
+  ctx.restore();
+  if (!story){
+    heartT -= dt; if (heartT <= 0){ heartT = bar*2.4; hearts.push({x: cx + (Math.random()-.5)*Sd*.4, y: fy - Sd*1.15, t: 0}); }
+    noteT -= dt; if (noteT <= 0){ noteT = beat*4; notes.push({x: cx + (Math.random()<.5?-1:1)*Sd*.4, y: fy - Sd*.95, t: 0, d: Math.random()<.5?-1:1}); }
+  }
+}
+const mwOf = Sd => Sd*.56;
+
+// a photo drops between them, knocks them back, he flings it, she jumps into his arms, two spins
+function drawMoment(dt, Sd, Sr, beat, ww, cx, fy, c, sn, nx, rx){
+  const t = ev.t, ns = ev.ns, F = -ns, m = ev.m, mw = mwOf(Sd), mh = mw*1.03;
+  const ecx = ev.cx, efy = ev.fy;
+  const L = ecx + ns*Sd*.2, R = ecx - ns*Sd*.2;          // his spot, her spot
+  const kb = Sd*.42;                                       // how far the hit pushes them
+  const open = seg(t, 0, .5);
+  // the drop
+  if (m.mode === "drop"){
+    const u = clamp((t - .35)/.75); m.x = ecx; m.y = lerp(-60, efy - mh*.5, u*u); m.rot = .15*Math.sin(t*6)*(1-u);
+    if (t >= 1.1){ m.mode = "floor"; dust(ecx, efy, 8, Sd); shake(Sd*.07); }
+  }
+  if (m.mode === "floor"){ const a = t - 1.1; m.x = ecx; m.y = efy - mh*.5 + .5 - Math.abs(Math.sin(a*12))*Math.exp(-6*a)*Sd*.08; m.rot = .22*ns*(1 - Math.exp(-5*a)); }
+  // knocked back, then steady
+  const hit = seg(t, 1.1, 1.38), rec = seg(t, 1.5, 2.1);
+  const backN = easeOut((t - 1.1)/.35)*(t > 1.1 ? 1 : 0), backR = easeOut((t - 1.14)/.35)*(t > 1.14 ? 1 : 0);
+  let nX = lerp(lerp(ev.n0, L, open), L + ns*kb, backN), rX = lerp(lerp(ev.r0, R, open), R - ns*kb, backR);
+  const nRot = ns*.42*hit*(1 - rec), rRot = -ns*.42*hit*(1 - rec);
+  const flail = hit*(1 - rec);
+  const n = {S:Sd, x:nX, fy:efy, face:F, who:"n", oh: t > 1.1 && t < 2.6, smile: t >= 2.6, rot: nRot, armK: flail,
+    armsTo: [[nX - F*Sd*.22, efy - Sd*1.0],[nX + F*Sd*.05, efy - Sd*1.05]]};
+  const r = {S:Sr, x:rX, fy:efy, face:-F, who:"r", oh: t > 1.1 && t < 2.6, smile: t >= 2.6, rot: rRot, armK: flail,
+    armsTo: [[rX + F*Sr*.22, efy - Sr*1.0],[rX - F*Sr*.05, efy - Sr*1.05]]};
+  // he walks over and picks it up
+  const nPick = ecx + ns*Sd*.15;
+  if (t > 2.1){
+    const w = seg(t, 2.1, 2.9); n.x = nX = lerp(L + ns*kb, nPick, w); n.walk = (t < 2.9 ? 1 : 0)*Math.sin(Math.PI*w); n.ph = t*9;
+    n.look = 0; n.tilt = .25*seg(t, 2.6, 2.9);
+    r.look = 0; r.tilt = .15;
+  }
+  if (t > 2.9 && t < 3.7){
+    const down = seg(t, 2.9, 3.25)*(1 - seg(t, 3.3, 3.7));
+    n.crouch = down; n.armK = 1; n.armsTo = [[ecx, efy - Sd*.06], [nX + F*Sd*.05, efy - Sd*.35]];
+    if (t > 3.25 && m.mode === "floor") m.mode = "hand";
+  }
+  if (m.mode === "hand"){
+    let hand;
+    if (t < 3.7) hand = [lerp(ecx, nX + F*Sd*.18, seg(t, 3.25, 3.7)), lerp(efy - Sd*.06, efy - Sd*.5, seg(t, 3.25, 3.7))];
+    else if (t < 3.9) hand = [lerp(nX + F*Sd*.18, nX + F*Sd*.2, seg(t,3.7,3.9)), lerp(efy - Sd*.5, efy - Sd*.32, seg(t, 3.7, 3.9))];   // wind up low
+    else hand = [lerp(nX + F*Sd*.2, nX - F*Sd*.3, seg(t, 3.9, 4.05)), lerp(efy - Sd*.32, efy - Sd*1.0, seg(t, 3.9, 4.05))]; // whip it over his shoulder
+    n.armK = 1; n.armsTo = [hand, [nX + F*Sd*.05, efy - Sd*.35]]; n.lean = t > 3.7 ? (t < 3.9 ? .2 : -.25) : 0;
+    m.x = hand[0]; m.y = hand[1] - mh*.3; m.rot = t < 3.9 ? .1 : -.6*F;
+    if (t >= 4.0){ m.mode = "fling"; m.vx = -F*Sd*6.5; m.vy = -Sd*6.5; m.vr = -14*F; }
+  }
+  if (t >= 4.0 && t < 4.6){ const fo = seg(t, 4.0, 4.3); n.armK = 1; n.armsTo = [[nX - F*Sd*.3*(1-fo), efy - Sd*(1.0 - .4*fo)], [nX + F*Sd*.05, efy - Sd*.35]]; n.lean = -.25*(1 - fo); }
+  // arms open for her
+  const openArms = seg(t, 4.3, 4.7);
+  if (t >= 4.3 && t < 5.7){
+    n.armK = 1; n.armsTo = [[nX + F*Sd*.02 - Sd*.26, efy - Sd*1.02], [nX + F*Sd*.02 + Sd*.26, efy - Sd*1.02]].map((a)=>[lerp(nX + F*Sd*.05, a[0], openArms), lerp(efy - Sd*.35, a[1], openArms)]);
+    n.crouch = .12*openArms; n.smile = true; n.lean = 0; n.tilt = 0;
+  }
+  // she runs and jumps
+  const rStart = R - ns*kb, catchX = nX + F*Sd*.1;
+  if (t >= 4.5 && t < 5.7){
+    const run = seg(t, 4.5, 5.15);
+    const runX = lerp(rStart, nX + F*Sd*.55, run);
+    if (t < 5.15){ r.x = runX; r.walk = Math.sin(Math.PI*Math.min(1, run*1.2))*1.2; r.ph = t*13; r.lean = .25*run; r.laugh = true; r.tilt = 0; }
+    else { const j = seg(t, 5.15, 5.65); r.x = lerp(nX + F*Sd*.55, catchX, j); r.fy = efy - Math.sin(Math.PI*j*.8)*Sd*.45 - j*Sd*.2; r.air = j; r.laugh = true; r.lean = .2;
+      r.armK = 1; r.armsTo = [[nX, efy - Sd*.8], [nX + F*Sd*.04, efy - Sd*.85]]; }
+  }
+  // two spins together
+  if (t >= 5.65 && t < 8.75){
+    const sp = clamp((t - 5.65)/2.4), a = (1 - Math.cos(Math.PI*sp))/2*Math.PI*4;
+    const down = seg(t, 8.05, 8.75);
+    const cc = Math.cos(a), ss = Math.sin(a);
+    const fN = cc >= 0 ? F : -F;
+    const off = Sd*(.1 + .14*down);
+    r.x = nX + F*cc*off; r.fy = lerp(efy - Sd*.2 - Sd*.05*Math.sin(a*2)*(1-down), efy, down);
+    r.air = 1 - down; r.flare = (1 - down)*(.4 + .6*Math.abs(Math.sin(a))); r.face = -fN; r.closed = true; r.laugh = true; r.walk = 0; r.lean = .1;
+    n.face = fN; n.closed = true; n.smile = true; n.lean = -.12*(1-down); n.crouch = .05; n.walk = 0;
+    const rHip = r.fy - Sr*.36*(1 - .2*r.air);
+    n.armK = r.armK = 1;
+    n.armsTo = [[r.x - fN*Sr*.04, rHip - Sr*.04], [r.x - fN*Sr*.01, rHip - Sr*.1]];
+    r.armsTo = [[nX + fN*Sd*.06, efy - Sd*.64], [nX + fN*Sd*.08, efy - Sd*.6]];
+    const depth = ss*(1 - down);
+    if (depth > 0){ r.S = Sr*(1 - .1*depth); r.fy -= Sd*.05*depth; } else { r.S = Sr*(1 - .03*depth); }
+    ev.endN = nX; ev.endR = r.x; ev.endFace = fN;
+    shadow(nX, efy + 2, Sd*.5, Sd*.05);
+    if (depth > 0){ figure(r); figure(n); } else { figure(n); figure(r); }
+    if (Math.random() < dt*1.2) hearts.push({x: nX, y: efy - Sd*1.25, t: 0});
+    if (t > 8.7 && !ev.over){ ev.over = true; evDone = true; }
+    return;
+  }
+  if (t >= 8.75){
+    // back to the waltz, easing from where they ended up
+    if (!ev.over){ ev.over = true; evDone = true; }
+    const b = seg(t, 8.75, 9.55);
+    const P = waltzPoses(Sd, Sr, beat, ww, cx, fy, c, sn, nx, rx);
+    P.n.x = lerp(ev.endN, nx, b); P.r.x = lerp(ev.endR, rx, b); P.n.armK = P.r.armK = b;
+    shadow(cx, fy + 2, Sd*.48, Sd*.05);
+    figure(P.n); figure(P.r);
+    return;
+  }
+  shadow(n.x, efy + 2, Sd*.2, Sd*.04); shadow(r.x, efy + 2, Sd*.2, Sd*.04);
+  figure(n); figure(r);
+  if (t > 1.2 && t < 2.1){ ctx.lineWidth = Math.max(1, Sd/90); const a = T*4; star(nX + Math.cos(a)*Sd*.1, efy - Sd*1.1, Sd*.025); star(rX + Math.cos(a+2)*Sd*.1, efy - Sr*1.1, Sd*.025); ctx.lineWidth = Math.max(1.6, Sd/48); }
+}
+
+// knocked over by the big photo, get up, go see what it is
+function drawAftermath(dt, Sd, Sr, bar, floorStage, phL, nx, rx, st, setRot, setDev){
+  const h = st - story.hit, S2 = Sd, R2 = Sr;
+  const nx0 = story.nx0 ?? (story.nx0 = nx), rx0 = story.rx0 ?? (story.rx0 = rx);
+  const rise = seg(h, 1.9, 2.7), walkK = seg(h, 2.7, 4.7);
+  const fr = clamp(h/.55), fn = clamp((h-.08)/.55);
+  const lift = (f, d) => { const b = h - d - .55; return Math.sin(Math.PI*f)*S2*.3*(1 - f*.3) + (b > 0 && b < .25 ? Math.sin(Math.PI*b/.25)*S2*.06 : 0); };
+  const rLand = phL - S2*.06, nLand = rLand - S2*.1;   // he lands a bit further back, so they don't pile up
+  const rSpot = phL - S2*.22, nSpot = phL - S2*.62;
+  const nX = h < 2.7 ? lerp(nx0, nLand, 1-(1-fn)**2) : lerp(nLand, nSpot, walkK);
+  const rX = h < 2.7 ? lerp(rx0, rLand, 1-(1-fr)**2) : lerp(rLand, rSpot, walkK);
+  const rRot = -1.55*smooth(fr*1.15)*(1-rise), nRot = -1.55*smooth(fn*1.15)*(1-rise);
+  const walking = h > 2.7 && h < 4.7 ? Math.sin(Math.PI*walkK) : 0;
+  const depth = fn*(1 - walkK), nFy = floorStage - S2*.3*depth - lift(fn,.08), nS = S2*(1 - .12*depth);
+  const rFy = floorStage - lift(fr,0);
+  const lying = h > .55 && h < 2.2;
+  const shaking = h > 4.7 && h < 6.9;
+  const together = h > 8.5;
+  shadow(nX - (lying ? S2*.4 : 0), floorStage - S2*.3*depth + 2, S2*(lying ? .5 : .2), S2*.04);
+  shadow(rX - (lying ? S2*.4 : 0), floorStage + 2, S2*(lying ? .5 : .2), S2*.04);
+  const sway = together ? .03*Math.sin(T*2*Math.PI/(bar*2)) : 0;
+  const handY = floorStage - S2*.4, mid = (nX + rX)/2;
+  figure({S:nS, x:nX, fy:nFy, face:1, who:"n", rot: nRot + sway, walk: walking, ph: T*7,
+    dazed: lying, oh: !lying && h < 4.7, smile: h >= 4.7, look: h > 4.7 ? 1 : 0, closed: together,
+    armsTo: together ? [[mid - S2*.02, handY],[mid, handY + S2*.02]] : null, armK: seg(h, 8.5, 9)});
+  figure({S:R2, x:rX, fy:rFy, face: together ? -1 : 1, who:"r", rot: rRot - sway, walk: walking, ph: T*7 + Math.PI,
+    dazed: lying, oh: !lying && h < 4.7, smile: h >= 4.7, look: h > 4.7 ? 1 : 0, closed: together,
+    armsTo: shaking ? [[phL + 4, floorStage - S2*.5],[phL + 4, floorStage - S2*.58]] : together ? [[mid + S2*.02, handY],[mid, handY + S2*.02]] : null,
+    armK: shaking ? seg(h, 4.7, 5.0) : seg(h, 8.5, 9)});
+  if (lying){ ctx.lineWidth = Math.max(1.2, S2/80); for (const [x,i] of [[nX,0],[rX,1]]){ const a = T*3 + i*2; const yy = i ? floorStage : nFy; star(x - S2*.85 + Math.cos(a)*S2*.12, yy - S2*.2 + Math.sin(a)*S2*.05, S2*.03); star(x - S2*.85 + Math.cos(a+2.1)*S2*.12, yy - S2*.2 + Math.sin(a+2.1)*S2*.05, S2*.025); } ctx.lineWidth = Math.max(1.6, S2/48); }
+  if (shaking) setRot(-.04 + .06*Math.sin(h*26)*(1 - (h-4.7)/2.2));
+  setDev(clamp((h - 4.9)/6));
+  if (!msgStarted && h > 7.6){ msgStarted = true; $("msg").style.top = (floorStage + 18) + "px"; typeRun++; runMsg(); }
+  if (together){ heartT -= dt; if (heartT <= 0){ heartT = bar*2.5; hearts.push({x: mid, y: floorStage - S2*1.1, t: 0}); } }
+}
+
 function polaroid(x, bottom, w, h, rot, dev){
   ctx.save(); ctx.translate(x, bottom); ctx.rotate(rot);
-  ctx.shadowColor = "rgba(0,0,0,.18)"; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = "rgba(0,0,0,.13)"; ctx.fillRect(-w/2 + 4, -h + 7, w, h);
   ctx.fillStyle = "#fff"; ctx.fillRect(-w/2, -h, w, h);
-  ctx.shadowColor = "transparent";
   ctx.lineWidth = 1.5; ctx.strokeStyle = "#d9d5d0"; ctx.strokeRect(-w/2, -h, w, h);
   const pad = w*.06, iw = w - pad*2, ih = iw*.75, ix = -iw/2, iy = -h + pad;
   ctx.fillStyle = "#2a2420"; ctx.fillRect(ix, iy, iw, ih);
   if (photoReady){
     const sr = img.width/img.height, dr = iw/ih; let sw = img.width, sh = img.height, sx = 0, sy = 0;
     if (sr > dr){ sw = sh*dr; sx = (img.width - sw)/2; } else { sh = sw/dr; sy = (img.height - sh)/2; }
-    if (ghost && dev < 1){ ctx.globalAlpha = clamp(dev*2.2); ctx.imageSmoothingEnabled = true; ctx.drawImage(ghost, ix, iy, iw, ih); }
+    if (ghost && dev < 1){ ctx.globalAlpha = clamp(dev*2.2); ctx.drawImage(ghost, ix, iy, iw, ih); }
     ctx.globalAlpha = clamp((dev - .35)/.65); ctx.drawImage(img, sx, sy, sw, sh, ix, iy, iw, ih);
     ctx.globalAlpha = 1;
   }
   ctx.fillStyle = "rgba(150,150,150,.3)"; ctx.fillRect(-w*.22, -h - 9, w*.44, 18);
-  ctx.strokeStyle = INK; ctx.lineWidth = 2; AMP = .6;
   const ty = iy + ih + (h - pad - ih)*.55;
-  ctx.font = `700 ${Math.round(w*.11)}px Gaegu, cursive`; ctx.fillStyle = INK; ctx.textAlign = "center"; ctx.fillText("us", 0, ty + w*.035);
+  ctx.font = `700 ${Math.round(w*.1)}px Gaegu, cursive`; ctx.fillStyle = INK; ctx.textAlign = "center"; ctx.fillText("us", 0, ty + w*.035);
   ctx.restore();
 }
 
 function floaters(dt, S){
-  ctx.lineWidth = Math.max(1.2, S/90); ctx.strokeStyle = "#9a948e"; AMP = .5;
+  ctx.lineWidth = Math.max(1.2, S/90); ctx.strokeStyle = "#9a948e"; const a0 = AMP; AMP = .4;
   for (let i=puffs.length-1;i>=0;i--){ const q = puffs[i]; q.t += dt; if (q.t > .9){ puffs.splice(i,1); continue; }
-    q.x += q.vx*dt; q.y += q.vy*dt; q.vx *= .93; q.vy *= .9; ctx.globalAlpha = 1 - q.t/.9; wc(q.x, q.y, q.r*(1 + q.t*2.2)); }
-  ctx.globalAlpha = 1; AMP = Math.max(.35, S/150);
+    q.x += q.vx*dt; q.y += q.vy*dt; const d = Math.exp(-dt*4); q.vx *= d; q.vy *= d; ctx.globalAlpha = 1 - q.t/.9; wc(q.x, q.y, q.r*(1 + q.t*2.2)); }
+  ctx.globalAlpha = 1; AMP = a0;
   ctx.lineWidth = Math.max(1.6, S/60);
   for (let i=hearts.length-1;i>=0;i--){ const h = hearts[i]; h.t += dt; if (h.t > 3.6){ hearts.splice(i,1); continue; }
     ctx.globalAlpha = Math.min(1,h.t*2)*(1-h.t/3.6); ctx.strokeStyle = RED; wp(heartPts(h.x + Math.sin(h.t*2)*S*.05, h.y - h.t*S*.16, S*(.06 + h.t*.008))); }
@@ -595,7 +747,7 @@ function floaters(dt, S){
     const x = n.x + Math.sin(n.t*1.8)*S*.06*n.d, y = n.y - n.t*S*.17;
     ctx.globalAlpha = Math.min(1, n.t*2)*(1 - n.t/3.4); ctx.strokeStyle = INK; ctx.fillStyle = INK;
     ctx.beginPath(); ctx.ellipse(x, y, S*.022, S*.016, -.4, 0, 7); ctx.fill(); wl(x + S*.02, y, x + S*.02, y - S*.08); wl(x + S*.02, y - S*.08, x + S*.05, y - S*.06); }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 1; ctx.strokeStyle = INK;
 }
 requestAnimationFrame(frame);
 }
