@@ -159,7 +159,6 @@ $("msg").innerHTML = TEXT.photo.map(([,c])=>`<p class="${c}"></p>`).join("");
 let typeRun = 0;
 function typeLine(el, text, run){
   return new Promise(res=>{
-    if (reduce){ el.textContent = text; return res(); }
     let i = 0; const cur = document.createElement("span"); cur.className = "cur";
     el.textContent = ""; el.append(document.createTextNode(""), cur);
     const tick = () => {
@@ -185,7 +184,7 @@ async function pumpRoom(){
   if (run === typeRun) roomBusy = false;
 }
 async function runMsg(){
-  const run = typeRun, L = $("msg").children, wait = ms => new Promise(r=>timers.push(setTimeout(r, reduce ? ms*.3 : ms)));
+  const run = typeRun, L = $("msg").children, wait = ms => new Promise(r=>timers.push(setTimeout(r, ms)));
   for (let i=0;i<TEXT.photo.length && run===typeRun;i++){
     if (i>0) await wait(TEXT.photo[i][1] ? 1200 : 450);
     roll($("msg"), i, 3);
@@ -244,10 +243,10 @@ img.onload = () => {
     ghost = c;
   } catch(_){ ghost = null; }
 };
-img.src = "photo.jpg";
+const V = "4"; img.src = "photo.jpg?v=" + V;
 
 // ---------- little photos that fall while they dance ----------
-const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg`; return im; });
+const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=4`; return im; });
 const minis = []; let miniT = 3, miniN = 0, catches = 0, caught = null, dodge = 0, holdK = 0;
 function miniPhoto(m, w){
   ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.rot || 0);
@@ -365,7 +364,7 @@ function frame(now){
 }
 
 function draw(dt){
-  boil = reduce ? 0 : Math.floor(T/0.14) % 3; lid = 0;
+  boil = Math.floor(T/0.14) % 3; lid = 0;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle = "#fff"; ctx.fillRect(0,0,W,H);
   ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = INK;
