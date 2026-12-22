@@ -98,11 +98,12 @@ const TEXT = {
     ["for all the scooter rides, horror movies, late night doordashes,", ""],
     ["massages, NFL sundays, cuddles, concerts, MUSIC PUT ONS,", ""],
     ["arm bites, LAUGHS, i mean ALL the laughs,", ""],
-    ["drives, the FOOD,", ""],
+    ["drives, the FOOD, every night that ended too soon,", ""],
     ["and every slow dance still to come.", ""],
     ["i miss you.", "big"],
-    ["i'm giving you your space, and i mean it. no reply needed.", ""],
-    ["i'm right here whenever you're ready.", ""],
+    ["i'm giving you your space, and i mean it.", ""],
+    ["but you can reach out to me whenever you want to talk in person.", ""],
+    ["i'll be right here.", ""],
     ["- nick", ""]
   ]
 };
@@ -236,13 +237,31 @@ const img = new Image(); let photoReady = false, ghost = null;
 img.onload = () => {
   photoReady = true;
   try { // a blurry gray copy for the first seconds of developing
-    const c = document.createElement("canvas"); c.width = 36; c.height = 48;
-    const x = c.getContext("2d"); x.drawImage(img, 0, 0, 36, 48);
-    const d = x.getImageData(0,0,36,48); for (let i=0;i<d.data.length;i+=4){ const g = d.data[i]*.3 + d.data[i+1]*.59 + d.data[i+2]*.11; d.data[i]=d.data[i+1]=d.data[i+2]=g; } x.putImageData(d,0,0);
+    const gw = 48, gh = Math.max(8, Math.round(48*img.height/img.width));
+    const c = document.createElement("canvas"); c.width = gw; c.height = gh;
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0, gw, gh);
+    const d = x.getImageData(0,0,gw,gh); for (let i=0;i<d.data.length;i+=4){ const g = d.data[i]*.3 + d.data[i+1]*.59 + d.data[i+2]*.11; d.data[i]=d.data[i+1]=d.data[i+2]=g; } x.putImageData(d,0,0);
     ghost = c;
   } catch(_){ ghost = null; }
 };
 img.src = "photo.jpg";
+
+// ---------- little photos that fall while they dance ----------
+const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg`; return im; });
+const minis = []; let miniT = 3, miniN = 0, catches = 0, caught = null, dodge = 0, holdK = 0;
+function miniPhoto(m, w){
+  ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.rot || 0);
+  ctx.fillStyle = "#fff"; ctx.shadowColor = "rgba(0,0,0,.15)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+  const pad = w*.07, iw = w - pad*2, h = iw + pad + w*.16;
+  ctx.fillRect(-w/2, -h/2, w, h); ctx.shadowColor = "transparent";
+  ctx.strokeStyle = "#d9d5d0"; ctx.lineWidth = 1; ctx.strokeRect(-w/2, -h/2, w, h);
+  const im = m.im;
+  if (im && im.complete && im.naturalWidth !== 0 || (im && im._i)){
+    const iwN = im.naturalWidth || im.width, ihN = im.naturalHeight || im.height, sz = Math.min(iwN, ihN);
+    try { ctx.drawImage(im, (iwN-sz)/2, (ihN-sz)/2, sz, sz, -iw/2, -h/2 + pad, iw, iw); } catch(_){}
+  } else { ctx.fillStyle = "#2a2420"; ctx.fillRect(-iw/2, -h/2 + pad, iw, iw); }
+  ctx.restore(); ctx.strokeStyle = INK;
+}
 
 // ---------- drawing ----------
 const ctx = cv.getContext("2d");
@@ -266,6 +285,14 @@ function figure(o){
   const hip = [o.x, o.fy-legL];
   const neck = [hip[0] + (o.lean||0)*S*.08, hip[1]-tor];
   const head = [neck[0] + (o.lean||0)*S*.05, neck[1]-hr*1.15 + (o.look||0)*0];
+  const fl = o.flare || 0;
+  if (!o.plain && o.who === "r"){
+    // her long dark hair, behind her face and over her shoulders
+    const pts = [];
+    for (let i=0;i<=14;i++){ const a = Math.PI*.92 + i*(Math.PI*1.16/14); pts.push([head[0]+Math.cos(a)*hr*1.14, head[1]+Math.sin(a)*hr*1.14]); }
+    pts.push([head[0]+hr*(1.12+fl), head[1]+hr*(1.3-fl*.4)], [head[0]+hr*(.95+fl*1.2), head[1]+hr*(1.95-fl*.5)], [head[0]+hr*.45, head[1]+hr*1.6], [head[0]-hr*.45, head[1]+hr*1.6], [head[0]-hr*(.95+fl*1.2), head[1]+hr*(1.95-fl*.5)], [head[0]-hr*(1.12+fl), head[1]+hr*(1.3-fl*.4)]);
+    ctx.fillStyle = INK; ctx.beginPath(); pts.forEach(([x,y],i)=>{ x+=J(); y+=J(); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.closePath(); ctx.fill();
+  }
   const ph = o.ph || 0;
   for (const s of [1,-1]){
     const a = o.walking ? .3*Math.sin(ph)*s : .08*s;
@@ -285,6 +312,7 @@ function figure(o){
     }
   }
   wc(head[0],head[1],hr,0,Math.PI*2,"#fff");
+  if (o.plain){ if (o.rot) ctx.restore(); return; }
   const fx = f*hr*.32, up = (o.look||0)*hr*.12, lw = ctx.lineWidth;
   ctx.fillStyle = INK; ctx.lineWidth = Math.max(1.2, lw*.6);
   if (o.dazed){ for (const s of [-1,1]){ const ex = head[0]+fx+s*hr*.3, ey = head[1]-hr*.05; wl(ex-hr*.1,ey-hr*.1,ex+hr*.1,ey+hr*.1); wl(ex-hr*.1,ey+hr*.1,ex+hr*.1,ey-hr*.1); } }
@@ -294,21 +322,30 @@ function figure(o){
   else if (o.oh) wc(head[0]+fx, head[1]+hr*.42, hr*.12);
   ctx.lineWidth = lw;
   if (o.who === "n"){
-    for (let i=0;i<6;i++){ const a = Math.PI*1.05 + i*(Math.PI*.9/5); wc(head[0]+Math.cos(a)*hr*1.02, head[1]+Math.sin(a)*hr*1.02, hr*.3); }
+    // messy curls on top, clear glasses
+    ctx.fillStyle = INK;
+    for (let i=0;i<9;i++){ const a = Math.PI*.97 + i*(Math.PI*1.06/8); ctx.beginPath(); ctx.arc(head[0]+Math.cos(a)*hr*1.0+J()*.4, head[1]+Math.sin(a)*hr*1.0+J()*.4, hr*.25, 0, 7); ctx.fill(); }
+    for (let i=0;i<5;i++){ const a = Math.PI*1.18 + i*(Math.PI*.64/4); ctx.beginPath(); ctx.arc(head[0]+Math.cos(a)*hr*1.28+J()*.4, head[1]+Math.sin(a)*hr*1.28+J()*.4, hr*.22, 0, 7); ctx.fill(); }
+    ctx.lineWidth = Math.max(1, lw*.45);
+    const gx = head[0]+fx, gy = head[1]-hr*.08-up;
+    wc(gx - hr*.3, gy, hr*.21); wc(gx + hr*.3, gy, hr*.21); wl(gx - hr*.09, gy, gx + hr*.09, gy);
+    ctx.lineWidth = lw;
   } else {
-    // beanie sits up on her forehead, hair down the sides
-    const by = head[1] - hr*.45;
-    wc(head[0], by, hr*1.0, Math.PI, Math.PI*2, "#fff");
-    wl(head[0]-hr*1.08, by, head[0]+hr*1.08, by);
-    wc(head[0], by - hr*1.12, hr*.22, 0, Math.PI*2, INK);
-    for (const s of [-1,1]) wp([[head[0]+s*hr*.98, by + hr*.05],[head[0]+s*hr*1.14, head[1]+hr*.9],[head[0]+s*hr*1.05, head[1]+hr*1.7]]);
+    // her bangs with a side part, and hoop earrings
+    const pts = [];
+    for (let i=0;i<=12;i++){ const a = Math.PI + i*(Math.PI/12); pts.push([head[0]+Math.cos(a)*hr*1.07, head[1]+Math.sin(a)*hr*1.07]); }
+    pts.push([head[0]+hr*1.07, head[1]+hr*.15], [head[0]+hr*.55, head[1]-hr*.38], [head[0]-f*hr*.18, head[1]-hr*.5], [head[0]-hr*.55, head[1]-hr*.4], [head[0]-hr*1.07, head[1]+hr*.15]);
+    ctx.fillStyle = INK; ctx.beginPath(); pts.forEach(([x,y],i)=>{ x+=J()*.5; y+=J()*.5; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.closePath(); ctx.fill();
+    ctx.lineWidth = Math.max(1, lw*.45); ctx.strokeStyle = "#fff";
+    for (const s2 of [-1,1]) wc(head[0]+s2*hr*1.0, head[1]+hr*.48, hr*.15);
+    ctx.strokeStyle = INK; ctx.lineWidth = lw;
   }
   if (o.rot) ctx.restore();
 }
 function heartPts(x,y,s){ const pts=[]; for(let i=0;i<=22;i++){ const t=i/22*Math.PI*2; pts.push([x+s*Math.sin(t)**3, y-s*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/16]); } return pts; }
 function star(x,y,r){ for (let k=0;k<3;k++){ const a = k*Math.PI/3; wl(x-Math.cos(a)*r, y-Math.sin(a)*r, x+Math.cos(a)*r, y+Math.sin(a)*r); } }
 
-const notes = [], hearts = [];
+const notes = [], hearts = [], puffs = [];
 let noteT = 0, heartT = 0, lastFace = 1;
 const ease = t => t<.5 ? 4*t*t*t : 1 - (-2*t+2)**3/2;
 
@@ -342,7 +379,7 @@ function draw(dt){
 
   // where the photo will stand, and the floor for that part
   const floorStage = H*.56;
-  const phH = Math.min(Sfull*1.3, H*.28), phW = phH*.8;
+  const phW = Math.min(W*.56, Sfull*1.8, 420), phH = phW*.06 + (phW*.88)*.75 + phW*.17;
   const phX = Math.min(W*.7, W - phW/2 - 14);
   const phL = phX - phW/2;
 
@@ -368,8 +405,8 @@ function draw(dt){
       for (const x of [nx, rx]) { ctx.beginPath(); ctx.arc(x + J()*.3, fy - S*.5, Math.max(2.6, S*.2), 0, 7); ctx.fill(); }
     } else {
       const reach = Math.max(0, (p - .85)/.15)*.6;
-      figure({S, x:nx, fy, face:1, who:"n", walking: holding, ph, reach, smile: p > .6});
-      figure({S, x:rx, fy, face:-1, who:"r", walking: holding, ph: ph + Math.PI*.5, reach, smile: p > .6});
+      figure({S, x:nx, fy, face:1, who:"n", walking: holding, ph, reach, plain:true});
+      figure({S, x:rx, fy, face:-1, who:"r", walking: holding, ph: ph + Math.PI*.5, reach, plain:true});
     }
     ctx.restore();
     floaters(dt, S);
@@ -384,12 +421,21 @@ function draw(dt){
   const Sd = S*(1 - .2*k);   // they step back a little so the photo has room
 
   // photo slides in from the right
-  let pX = W + phW, pRot = -.04, dev = 0, showPhoto = false;
+  let pX = W + phW, pRot = -.04, pLift = 0, dev = 0, showPhoto = false;
   if (story && st >= 3){
     showPhoto = true;
-    const s = clamp((st-3)/1.5); pX = lerp(W + phW, phX, 1 - (1-s)**3);
-    pRot = -.04 + (1-s)*.12;
     $("lines").classList.add("fade");
+    if (story.hit === null){
+      // heavy and fast, leaning back as it barrels in
+      const v = Math.max(W*1.15, 480), a = st - 3;
+      pX = W + phW*.6 - v*a - 60*a*a; pRot = .05;
+    } else {
+      // slams to a stop, rocks and settles
+      const a = st - story.hit, u = clamp(a/.8);
+      pX = lerp(story.hitX, phX, 1 - (1-u)**3);
+      pRot = -.04 + .11*Math.exp(-3.4*a)*Math.cos(a*10.5);
+      pLift = Math.abs(Math.sin(a*9))*Math.exp(-5*a)*Sfull*.06;
+    }
   }
 
   // the waltz pose (also used while settling)
@@ -398,9 +444,40 @@ function draw(dt){
   const gs = Sd*.21*(.4 + .6*ww);
   let c = Math.cos(th*ww), sn = Math.sin(th*ww);
   c = lerp(c, 1, k); sn = lerp(sn, 0, k);
+  // every few bars she spins under his arm (they open up side by side for it)
+  const cyc = bar*8, tc = danceT % cyc, tw = story ? 0 : smooth((tc - bar*5)/(bar*.5)) * (1 - smooth((tc - bar*7.4)/(bar*.5))) * ww;
+  // photos falling: they dodge most, and catch a couple
+  if (!story && ww > .6){
+    miniT -= dt;
+    if (miniT <= 0){
+      miniT = 2.4 + Math.random()*1.8;
+      const catchable = catches < 2 && miniN % 4 === 2 && !caught;
+      const v = Sd*(.5 + Math.random()*.15), tArrive = (fy - Sd*1.05 + 50)/v;
+      const tx = catchable ? W/2 + ax*Math.sin((danceT + tArrive)*om) : Sd*.25 + Math.random()*(W - Sd*.5);
+      minis.push({x: tx, y: -50, v, ph: Math.random()*6, r0: (Math.random()-.5)*.5, t: 0, im: minImgs[miniN % minImgs.length], catchable});
+      miniN++;
+    }
+  }
+  let dT = 0;
+  for (const m of minis){
+    if (m.held) continue;
+    m.t += dt; m.y += m.v*dt; m.x += Math.sin(m.t*1.5 + m.ph)*Sd*.22*dt; m.rot = m.r0 + .35*Math.sin(m.t*1.2 + m.ph);
+    if (!story && !m.catchable && m.y > fy - Sd*2.1 && m.y < fy - Sd*.2 && Math.abs(m.x - cx) < Sd*.55) dT += (cx >= m.x ? 1 : -1)*Sd*.5;
+    if (!story && m.catchable && !caught && !m.done && m.y >= fy - Sd*1.12 && Math.abs(m.x - cx) < Sd*.7){ m.held = true; m.holdT = 0; caught = m; catches++; }
+  }
+  for (let i=minis.length-1;i>=0;i--) if (minis[i].y > H + 80) minis.splice(i,1);
+  dodge += (dT - dodge)*Math.min(1, dt*3.5);
+  if (!story) cx = clamp(cx + dodge, Sd*.45, W - Sd*.45);
+  if (caught){ caught.holdT += dt; if (caught.holdT > 2.8 || story){ caught.held = false; caught.done = true; caught.catchable = false; caught.v = Sd*1.1; caught = null; } }
+  holdK += ((caught ? 1 : 0) - holdK)*Math.min(1, dt*5);
+  { const cs = Math.sign(c) || 1, kk = Math.max(tw, holdK); c = lerp(c, cs, kk); sn = lerp(sn, 0, kk); }
   const nx = cx - c*gs, rx = cx + c*gs;
 
-  if (story && story.hit === null && showPhoto && pX - phW/2 <= rx + Sd*.14) story.hit = st;
+  if (story && story.hit === null && showPhoto && pX - phW/2 <= rx + Sd*.14){
+    story.hit = st; story.hitX = pX;
+    for (let i=0;i<9;i++) puffs.push({x: phL - Sd*.1 - Math.random()*Sd*.25, y: floorStage, vx: -(40 + Math.random()*120), vy: -(10 + Math.random()*40), t: 0, r: Sd*(.03 + Math.random()*.04)});
+  }
+  if (story && story.hit !== null){ const a = st - story.hit; if (a < .45){ const m = (1 - a/.45)*Sfull*.05; ctx.setTransform(dpr,0,0,dpr,(Math.random()-.5)*m*dpr,(Math.random()-.5)*m*dpr); } }
 
   if (!story || story.hit === null){
     let face = Math.sign(rx - nx) || lastFace; if (Math.abs(c) < .12) face = lastFace; lastFace = face;
@@ -416,11 +493,29 @@ function draw(dt){
       armsTo:[[rx - face*Sd*.05, hipY - Sd*.06],[rx - face*Sd*.02, hipY - Sd*.12]]};
     const r = {S:Sd, x:rx, fy:yb, face:-face, who:"r", lean:-.45*face, closed:true, smile:true, walking:true, ph: ph + Math.PI,
       armsTo:[[nx + face*Sd*.07, neckY + Sd*.04],[nx + face*Sd*.09, neckY + Sd*.07]]};
-    const dA = Math.abs(sn)*ww, back = sn > 0 ? n : r, front = sn > 0 ? r : n;
-    back.S = Sd*(1 - .07*dA); back.fy = yb - Sd*.04*dA;
-    front.S = Sd*(1 + .03*dA); front.fy = yb + Sd*.015*dA;
+    if (tw > .01){
+      const spinA = clamp((tc - bar*5.2)/(bar*2.2))*Math.PI*4;
+      r.face = Math.cos(spinA) >= 0 ? -face : face; r.flare = tw*Math.abs(Math.sin(spinA));
+      const hand = [rx - face*Sd*.04, yb - Sd*(1.08 + .06*tw)];
+      n.armsTo = [hand, [rx - face*Sd*.05, hipY - Sd*.06]];
+      r.armsTo = [hand, [rx + face*Sd*.22, neckY + Sd*.12]];
+      r.lean = 0; n.lean = .2*face;
+    }
+    if (caught){
+      // he holds it up and they both look
+      const hx = cx, hy = fy - Sd*1.12;
+      caught.x = lerp(caught.x, hx, .25); caught.y = lerp(caught.y, hy - Sd*.12, .25); caught.rot = .06*Math.sin(T*3);
+      n.armsTo = [[hx - face*Sd*.03, hy], [rx - face*Sd*.05, hipY - Sd*.06]];
+      r.armsTo = [[hx + face*Sd*.03, hy + Sd*.04], [nx + face*Sd*.07, neckY + Sd*.04]];
+      n.closed = r.closed = false; n.look = r.look = 1; n.lean = r.lean = 0;
+    }
+    const dA = Math.abs(sn)*ww*(1 - Math.max(tw, holdK)), back = sn > 0 ? n : r, front = sn > 0 ? r : n;
+    back.S = Sd*(1 - .15*dA); back.fy = yb - Sd*.09*dA;
+    front.S = Sd*(1 + .06*dA); front.fy = yb + Sd*.03*dA;
+    for (const m of minis) if (!m.held) miniPhoto(m, Sd*.42);
     figure(back); figure(front);
     ctx.restore();
+    if (caught) miniPhoto(caught, Sd*.42);
     if (!story){
       heartT -= dt; if (heartT <= 0){ heartT = bar*2.2; hearts.push({x: cx + (Math.random()-.5)*Sd*.4, y: fy - Sd*1.1, t: 0}); }
       noteT -= dt; if (noteT <= 0){ noteT = beat*4; notes.push({x: cx + (Math.random()<.5?-1:1)*Sd*.35, y: fy - Sd*.9, t: 0, d: Math.random()<.5?-1:1}); }
@@ -429,26 +524,31 @@ function draw(dt){
     // knocked over, get up, go see what it is
     const h = st - story.hit, S2 = Sd;
     const nx0 = story.nx0 ?? (story.nx0 = nx), rx0 = story.rx0 ?? (story.rx0 = rx);
-    const fall = smooth(h/.4), rise = smooth((h-1.9)/.8), walkK = smooth((h-2.7)/2);
-    const rot = -1.5*fall*(1-rise);
+    const rise = smooth((h-1.9)/.8), walkK = smooth((h-2.7)/2);
+    // sent flying: up, over and down with a little bounce (she gets hit first, then him)
+    const fr = clamp(h/.55), fn = clamp((h-.08)/.55);
+    const lift = (f, d) => { const b = h - d - .55; return Math.sin(Math.PI*f)*S2*.3*(1 - f*.3) + (b > 0 && b < .25 ? Math.sin(Math.PI*b/.25)*S2*.06 : 0); };
+    const fall = fr;
     const rLand = phL - S2*.08, nLand = rLand - S2*.38;
     const rSpot = phL - S2*.22, nSpot = phL - S2*.62;
-    const nX = h < 2.7 ? lerp(nx0, nLand, fall) : lerp(nLand, nSpot, walkK);
-    const rX = h < 2.7 ? lerp(rx0, rLand, fall) : lerp(rLand, rSpot, walkK);
+    const nX = h < 2.7 ? lerp(nx0, nLand, 1-(1-fn)**2) : lerp(nLand, nSpot, walkK);
+    const rX = h < 2.7 ? lerp(rx0, rLand, 1-(1-fr)**2) : lerp(rLand, rSpot, walkK);
+    const rRot = -1.55*smooth(fr*1.15)*(1-rise), nRot = -1.55*smooth(fn*1.15)*(1-rise);
     const walking = h > 2.7 && h < 4.7;
-    const depth = fall*(1 - walkK), nFy = floorStage - S2*.15*depth, nS = S2*(1 - .1*depth);
+    const depth = fn*(1 - walkK), nFy = floorStage - S2*.15*depth - lift(fn,.08), nS = S2*(1 - .1*depth);
+    const rFy = floorStage - lift(fr,0);
     const ph = T*5;
-    const lying = h > .3 && h < 2.2;
+    const lying = h > .55 && h < 2.2;
     const shaking = h > 4.7 && h < 6.9;
     const together = h > 8.5;
     ctx.fillStyle = "rgba(0,0,0,.07)";
-    for (const [x,y] of [[nX,nFy],[rX,floorStage]]){ ctx.beginPath(); ctx.ellipse(x - (lying ? S2*.4 : 0), y + 2, S2*(lying ? .5 : .2), S2*.04, 0, 0, 7); ctx.fill(); }
+    for (const [x,y] of [[nX,floorStage - S2*.15*depth],[rX,floorStage]]){ ctx.beginPath(); ctx.ellipse(x - (lying ? S2*.4 : 0), y + 2, S2*(lying ? .5 : .2), S2*.04, 0, 0, 7); ctx.fill(); }
     const sway = together ? .03*Math.sin(T*2*Math.PI/(bar*2)) : 0;
     const handY = floorStage - S2*.4, mid = (nX + rX)/2;
-    figure({S:nS, x:nX, fy:nFy, face: 1, who:"n", rot: rot + sway, walking, ph,
+    figure({S:nS, x:nX, fy:nFy, face: 1, who:"n", rot: nRot + sway, walking, ph,
       dazed: lying, oh: !lying && h < 4.7, smile: h >= 4.7, look: h > 4.7 ? 1 : 0, closed: together,
       armsTo: together ? [[mid - S2*.02, handY],[mid, handY + S2*.02]] : null});
-    figure({S:S2, x:rX, fy:floorStage, face: together ? -1 : 1, who:"r", rot: rot*1.05 - sway, walking, ph: ph + Math.PI,
+    figure({S:S2, x:rX, fy:rFy, face: together ? -1 : 1, who:"r", rot: rRot - sway, walking, ph: ph + Math.PI,
       dazed: lying, oh: !lying && h < 4.7, smile: h >= 4.7, look: h > 4.7 ? 1 : 0, closed: together,
       armsTo: shaking ? [[phL + 4, floorStage - S2*.55],[phL + 4, floorStage - S2*.64]] : together ? [[mid + S2*.02, handY],[mid, handY + S2*.02]] : null});
     if (lying){ ctx.lineWidth = Math.max(1.2, S/80); for (const [x,i] of [[nX,0],[rX,1]]){ const a = T*3 + i*2; const yy = i ? floorStage : nFy; star(x - S2*.85 + Math.cos(a)*S2*.12, yy - S2*.2 + Math.sin(a)*S2*.05, S2*.03); star(x - S2*.85 + Math.cos(a+2.1)*S2*.12, yy - S2*.2 + Math.sin(a+2.1)*S2*.05, S2*.025); } ctx.lineWidth = Math.max(1.6, S/46); }
@@ -458,7 +558,7 @@ function draw(dt){
     if (together){ heartT -= dt; if (heartT <= 0){ heartT = bar*2.5; hearts.push({x: mid, y: floorStage - S2*1.1, t: 0}); } }
   }
 
-  if (showPhoto) polaroid(pX, floorStage, phW, phH, pRot, dev);
+  if (showPhoto) polaroid(pX, floorStage - pLift, phW, phH, pRot, dev);
   floaters(dt, S);
 }
 
@@ -468,7 +568,7 @@ function polaroid(x, bottom, w, h, rot, dev){
   ctx.fillStyle = "#fff"; ctx.fillRect(-w/2, -h, w, h);
   ctx.shadowColor = "transparent";
   ctx.lineWidth = 1.5; ctx.strokeStyle = "#d9d5d0"; ctx.strokeRect(-w/2, -h, w, h);
-  const pad = w*.07, iw = w - pad*2, ih = iw*4/3, ix = -iw/2, iy = -h + pad;
+  const pad = w*.06, iw = w - pad*2, ih = iw*.75, ix = -iw/2, iy = -h + pad;
   ctx.fillStyle = "#2a2420"; ctx.fillRect(ix, iy, iw, ih);
   if (photoReady){
     const sr = img.width/img.height, dr = iw/ih; let sw = img.width, sh = img.height, sx = 0, sy = 0;
@@ -485,6 +585,10 @@ function polaroid(x, bottom, w, h, rot, dev){
 }
 
 function floaters(dt, S){
+  ctx.lineWidth = Math.max(1.2, S/90); ctx.strokeStyle = "#9a948e"; AMP = .5;
+  for (let i=puffs.length-1;i>=0;i--){ const q = puffs[i]; q.t += dt; if (q.t > .9){ puffs.splice(i,1); continue; }
+    q.x += q.vx*dt; q.y += q.vy*dt; q.vx *= .93; q.vy *= .9; ctx.globalAlpha = 1 - q.t/.9; wc(q.x, q.y, q.r*(1 + q.t*2.2)); }
+  ctx.globalAlpha = 1; AMP = Math.max(.35, S/150);
   ctx.lineWidth = Math.max(1.6, S/60);
   for (let i=hearts.length-1;i>=0;i--){ const h = hearts[i]; h.t += dt; if (h.t > 3.6){ hearts.splice(i,1); continue; }
     ctx.globalAlpha = Math.min(1,h.t*2)*(1-h.t/3.6); ctx.strokeStyle = RED; wp(heartPts(h.x + Math.sin(h.t*2)*S*.05, h.y - h.t*S*.16, S*(.06 + h.t*.008))); }
