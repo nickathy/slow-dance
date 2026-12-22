@@ -190,42 +190,40 @@ function typeLine(el, text, run){
     const tick = () => {
       if (run !== typeRun) return res();
       i++; el.firstChild.nodeValue = text.slice(0,i);
-      if (i >= text.length){ timers.push(setTimeout(()=>{ cur.remove(); res(); }, 600)); return; }
+      if (i >= text.length){ timers.push(setTimeout(()=>{ cur.remove(); res(); }, 450)); return; }
       const ch = text[i-1];
-      timers.push(setTimeout(tick, (ch===","||ch==="."?300:0) + 42 + Math.random()*50));
+      timers.push(setTimeout(tick, (ch===","||ch==="."?210:0) + 30 + Math.random()*34));
     };
-    timers.push(setTimeout(tick, 300));
+    timers.push(setTimeout(tick, 200));
   });
 }
 function roll(box, i, keep){ const L = box.children; for (let k=0;k<i;k++){ L[k].classList.add("old"); L[k].classList.toggle("gone", k < i-keep); } }
 const roomQ = []; let roomBusy = false, typedRoom = 0, asked = 0, typingNow = false, flurry = 0;
 // one thing at a time: words, then dancing, then words, then a photo moment
-let phase = "words", phaseT = 0, wantEv = false, directing = false, loopPause = false;
+let phase = "words", phaseT = 0, wantEv = false, directing = false, loopPause = false, wantTwirl = false;
 async function direct(){
   const run = typeRun, L = $("lines").children, nap = ms => new Promise(r=>timers.push(setTimeout(r, ms)));
   const until = async (f, max) => { const t0 = performance.now(); while (!f() && run === typeRun && performance.now() - t0 < max) await nap(150); };
   const go = ph => { phase = ph; phaseT = 0; phaseN++; };
   const words = async (a, b) => {
-    go("words"); await nap(1600);
+    go("words"); await nap(400);
     for (let i=a; i<=b && run===typeRun; i++){
       roll($("lines"), i, 2); typingNow = true; await typeLine(L[i], TEXT.room[i], run); typingNow = false;
-      typedRoom = Math.max(typedRoom, i+1); await nap(i < b ? 900 : 2200);
+      typedRoom = Math.max(typedRoom, i+1); await nap(600);
     }
   };
-  const dance = async secs => { go("dance"); await nap(secs*1000); };
-  const photos = async n => {
-    go("photos"); await nap(800); flurry = n;
-    await until(()=> flurry === 0 && !minis.some(m => m.mode === "fall" || m.mode === "catch" || m.mode === "held" || m.mode === "toss"), 25000);
-    await nap(1800);
+  // the words wait while they do something bigger
+  const bigMove = async () => { go("big"); wantTwirl = true; await until(()=> !wantTwirl && twC < 0, 9000); await nap(500); };
+  const photoMoment = async () => {
+    go("photos"); await nap(500); flurry = 13;
+    await until(()=> flurry === 0, 12000); await nap(500);
+    wantEv = true; await until(()=> evDone, 30000); await nap(600);
   };
-  const moment = async () => { go("moment"); await nap(1400); wantEv = true; await until(()=> evDone, 30000); await nap(1200); };
-  await dance(11);
-  await words(3, 5); await photos(5);
-  await words(6, 7); await dance(13);
-  await words(8, 9); await moment();
-  await words(10, 12); await photos(9);
+  await words(3, 4); await bigMove();
+  await words(5, 7); await photoMoment();
+  await words(8, 12);
   if (run !== typeRun) return;
-  go("dance"); await nap(3000);
+  await nap(900);
   if (run === typeRun && !story) story = {t:0, hit:null};
 }
 async function pumpRoom(){
@@ -244,7 +242,7 @@ async function runMsg(){
   const run = typeRun, L = $("msg").children, wait = ms => new Promise(r=>timers.push(setTimeout(r, ms)));
   for (let i=0;i<TEXT.photo.length && run===typeRun;i++){
     if (i>0) await wait(TEXT.photo[i][1] ? 1200 : 450);
-    roll($("msg"), i, 3);
+    roll($("msg"), i, H < 760 ? 2 : 3);
     await typeLine(L[i], TEXT.photo[i][0], run);
   }
   if (run !== typeRun) return;
@@ -259,7 +257,7 @@ async function runMsg(){
 // replay: back to dancing, words already there, no photo
 function backToDance(){
   timers.forEach(clearTimeout); timers = []; typeRun++; roomBusy = false;
-  story = null; storyWait = 0; replay = true; flurry = 0; typingNow = false; phase = "dance"; phaseT = 0; wantEv = false; msgStarted = msgDone = false; endState = false;
+  story = null; storyWait = 0; replay = true; flurry = 0; wantTwirl = false; typingNow = false; phase = "dance"; phaseT = 0; wantEv = false; msgStarted = msgDone = false; endState = false;
   p = 1; danceT = Math.max(danceT, 3); asked = typedRoom = TEXT.room.length;
   [...$("lines").children].forEach((l,i)=>{ l.textContent = TEXT.room[i]; l.classList.toggle("old", i < TEXT.room.length-1); l.classList.toggle("gone", i < TEXT.room.length-3); });
   $("lines").classList.remove("fade");
@@ -311,7 +309,7 @@ img.onload = () => {
     ghost = c;
   } catch(_){ ghost = null; }
 };
-const V = "7"; img.src = "photo.jpg?v=" + V;
+const V = "8"; img.src = "photo.jpg?v=" + V;
 
 // ---------- little photos ----------
 const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=${V}`; return im; });
@@ -474,7 +472,7 @@ function miniPhoto(m, w){
 }
 
 const notes = [], hearts = [], puffs = [];
-let endK = 0, danceAmt = .42, turnA = 0, twC = -1, twFor = "", phaseN = 0;
+let endK = 0, danceAmt = .85, pileSink = 0, turnA = 0, twC = -1, twFor = "", phaseN = 0;
 const phaseKey = () => replay ? "r" + Math.floor(pathT/(60/SONGS[song].bpm*3*9)) : "p" + phaseN;
 let noteT = 0, heartT = 0, lastFace = 1, gaitPh = 0, walkAmt = 0, pathT = 0, pathRate = 1, ev = null, evDone = false;
 const ease = t => t<.5 ? 4*t*t*t : 1 - (-2*t+2)**3/2;
@@ -538,16 +536,16 @@ function draw(dt){
   }
 
   // ---- layout for the photo part ----
-  const floorStage = H*.55;
   const phW = Math.min(W*.6, Sfull*2.1, 460), phH = phW*.06 + (phW*.88)*.75 + phW*.17;
+  const floorStage = Math.min(H*.55, Math.max(phH + Math.max(36, H*.05), H*.4));
   const phX = W - phW/2 - Math.max(10, W*.03);
   const phL = phX - phW/2;
 
   // ---- the waltz path (frozen while something happens) ----
   const evOn = ev && !ev.over;
   const calm = phase === "words" && !replay;
-  pathRate += (((evOn ? 0 : calm ? .5 : phase === "photos" ? .7 : 1)*(loopPause ? .3 : 1)) - pathRate)*Math.min(1, dt*1.2);
-  danceAmt += ((calm ? .42 : phase === "photos" ? .6 : 1) - danceAmt)*Math.min(1, dt*.7);
+  pathRate += (((evOn ? 0 : calm ? .9 : phase === "photos" ? .75 : 1)*(loopPause ? .3 : 1)) - pathRate)*Math.min(1, dt*1.2);
+  danceAmt += ((calm ? .85 : phase === "photos" ? .7 : 1) - danceAmt)*Math.min(1, dt*.8);
   if (!story) pathT += dt*pathRate;
   const wwB = smooth(clamp(danceT/4)), ww = wwB*danceAmt;
   if (!story) turnA += dt*pathRate*2*Math.PI/(beat*3*8)*ww;
@@ -557,17 +555,17 @@ function draw(dt){
   let fy = H*.63 + ww*ay*Math.sin(2*pathT*om) + S*.5;
 
   const st = story ? story.t : -1;
-  const k = story ? smooth(st/3) : 0;
+  const k = story ? smooth(st/2.3) : 0;
   cx = lerp(cx, phX, k); fy = lerp(fy, floorStage, k);
   const Sd = S*(1 - .26*k), Sr = Sd*.9;
   const mw = Sd*.56;
 
   // ---- big photo comes in after the words ----
   let pX = W + phW, pRot = -.04, pLift = 0, dev = 0, showPhoto = false;
-  if (story && st >= 3){
+  if (story && st >= 2.3){
     showPhoto = true;
     $("lines").classList.add("fade");
-    if (story.hit === null){ const v = Math.max(W*1.2, 480), a = st - 3; pX = W + phW*.6 - v*a - 70*a*a; pRot = .05; }
+    if (story.hit === null){ const v = Math.max(W*1.2, 480), a = st - 2.3; pX = W + phW*.6 - v*a - 70*a*a; pRot = .05; }
     else { const a = st - story.hit, u = clamp(a/.8); pX = lerp(story.hitX, phX, easeOut(u)); pRot = -.04 + .11*Math.exp(-3.4*a)*Math.cos(a*10.5); pLift = Math.abs(Math.sin(a*9))*Math.exp(-5*a)*Sfull*.06; }
   }
 
@@ -576,7 +574,7 @@ function draw(dt){
   let c = Math.cos(turnA), sn = Math.sin(turnA);
   c = lerp(c, 1, k); sn = lerp(sn, 0, k);
   // one twirl per dance passage, only when nothing else is going on
-  if (twC < 0 && !story && !evOn && !caught && wwB >= 1 && (phase === "dance" || replay) && phaseT > 3 && twFor !== phaseKey()){ twC = bar*4.6; twFor = phaseKey(); }
+  if (twC < 0 && !story && !evOn && !caught && wwB >= 1 && (wantTwirl || (replay && phaseT > 3)) && twFor !== phaseKey()){ twC = bar*4.6; twFor = phaseKey(); wantTwirl = false; }
   if (twC >= 0){ twC += dt*Math.max(pathRate, .4); if (twC > bar*8) twC = -1; }
   const tc = Math.max(0, twC), tw = (story || evOn || twC < 0) ? 0 : smooth((tc - bar*5)/(bar*.5)) * (1 - smooth((tc - bar*7.4)/(bar*.5))) * ww;
 
@@ -585,8 +583,8 @@ function draw(dt){
   if (!pileCols.length){ const n = Math.max(4, Math.round(W/(pw*.74))); for (let i=0;i<n;i++) pileCols.push(0); }
   miniT -= dt;
   if (flurry > 0 && !typingNow && !story && !evOn && wwB > .6 && miniT <= 0 && miniN < minImgs.length){
-    flurry--; miniT = .5 + Math.random()*.25;
-    const catchable = catches < 2 && (miniN === 2 || miniN === 9) && !caught;
+    flurry--; miniT = .28 + Math.random()*.14;
+    const catchable = catches < 1 && miniN === 3 && !caught;
     const v = Sd*(catchable ? .95 : 1.1 + Math.random()*.2), tArrive = (fy - Sd*1.15 + 70)/v;
     const col = catchable ? -1 : pickCol();
     const tx = catchable ? W/2 + ax*Math.sin((pathT + tArrive)*om) : colX(col) + (Math.random()-.5)*pw*.3;
@@ -646,7 +644,8 @@ function draw(dt){
   }
 
   // the pile first, then anything still in the air, all behind the dancers
-  for (const m of minis) if (m.mode === "pile") miniPhoto(m, m.w);
+  pileSink += ((msgStarted || endState ? 1 : 0) - pileSink)*Math.min(1, dt*1.2);
+  for (const m of minis) if (m.mode === "pile"){ const off = pileSink*m.w*.55, y0 = m.y; m.y += off; miniPhoto(m, m.w); m.y = y0; }
   for (const m of minis) if (m.mode !== "pile" && m.mode !== "held" && m.mode !== "hand") miniPhoto(m, m.w || mw);
 
   if (evOn || (ev && ev.t < 9.6 && !story)) drawMoment(dt, Sd, Sr, beat, ww, cx, fy, c, sn, nx, rx);
@@ -850,7 +849,7 @@ function drawAftermath(dt, Sd, Sr, bar, floorStage, phL, nx, rx, st, setRot, set
   if (lying){ ctx.lineWidth = Math.max(1.2, S2/80); for (const [x,i] of [[nX,0],[rX,1]]){ const a = T*3 + i*2; const yy = i ? floorStage : nFy; star(x - S2*.85 + Math.cos(a)*S2*.12, yy - S2*.2 + Math.sin(a)*S2*.05, S2*.03); star(x - S2*.85 + Math.cos(a+2.1)*S2*.12, yy - S2*.2 + Math.sin(a+2.1)*S2*.05, S2*.025); } ctx.lineWidth = Math.max(1.6, S2/48); }
   if (shaking) setRot(-.04 + .06*Math.sin(h*26)*(1 - (h-4.7)/2.2));
   setDev(clamp((h - 4.9)/6));
-  if (!msgStarted && h > 7.6){ msgStarted = true; $("msg").style.top = (floorStage + 18) + "px"; typeRun++; runMsg(); }
+  if (!msgStarted && h > 5.9){ msgStarted = true; $("msg").style.top = (floorStage + 18) + "px"; typeRun++; runMsg(); }
   if (together){ heartT -= dt; if (heartT <= 0){ heartT = bar*2.5; hearts.push({x: mid, y: floorStage - S2*1.1, t: 0}); } }
 }
 
