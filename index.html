@@ -26,6 +26,9 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:21px/1.4 Gaegu,"Co
 .lines p:empty,.msg p:empty{display:none}
 .msg .big{font-size:clamp(34px,10vw,44px);font-weight:700;color:var(--red)}
 .msg .big.old{color:#e9a19b}
+.msg .obv{font-size:clamp(15px,4.2vw,18px);font-weight:700;letter-spacing:.12em;margin:-4px 0 8px 2px;opacity:0;transform:translateY(-70%) rotate(-2deg);transition:opacity .5s,transform .7s cubic-bezier(.2,1.6,.4,1)}
+.msg .obv.out{opacity:1;transform:translateY(0) rotate(-2deg)}
+.msg .obv.old{opacity:.55}
 .cur{display:inline-block;width:.5em;height:2px;margin-left:2px;background:currentColor;vertical-align:.1em;animation:bl .9s steps(2) infinite}
 @keyframes bl{50%{opacity:0}}
 .hint{position:absolute;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));text-align:center;pointer-events:none;color:var(--dim);font-size:19px;transition:opacity 1.2s}
@@ -88,18 +91,24 @@ const TEXT = {
     "and every time i put my music on, i want to dance with you,",
     "or at least look into your eyes and hold you close.",
     "to sway back and forth with your arms wrapped around me.",
+    "i keep thinking about your face. i just want to hold you and be held by you.",
     "i've been dancing with you in my head all day, ruby.",
+    "and last night i kept checking my phone for you. not because you owed me anything.",
+    "i've had this burning in my chest. i think it's just missing you.",
     "i just really miss your presence, and i want to see you and be with you again.",
     "i'm not saying this to rush you. i just want you to know it's been on my mind.",
+    "i lied to you. and i promise to be better. to be honest with the woman i love.",
     "i don't want you to think i'm just trying to brush past what happened.",
-    "i know that's nearly impossible.",
-    "getting back to us is going to take a while, and so is building back your trust."
+    "i know it's not that simple.",
+    "getting back to us is going to take a while, and so is building back your trust.",
+    "you don't have to be over it. i just want the chance to show you."
   ],
   // types under the photo once it develops
   photo: [
-    ["but those few days were some of the happiest and most secure i've ever felt with you.", ""],
+    ["the last week before thursday was some of the happiest and most secure i've ever felt with you.", ""],
     ["i know what we could be, ruby.", ""],
     ["and i'm willing to put in the work to get us there.", ""],
+    ["you make me better.", ""],
     ["for all the scooter rides, horror movies, late night doordashes,", ""],
     ["massages, NFL sundays, cuddles, concerts, MUSIC PUT ONS,", ""],
     ["arm bites, LAUGHS, i mean ALL the laughs,", ""],
@@ -107,21 +116,69 @@ const TEXT = {
     ["and every slow dance still to come.", ""],
     ["i miss you.", "big"],
     ["i love you.", ""],
+    ["WAY more than tony soprano loves gabagool.", ""],
+    ["OBVIOUSLY", "obv"],
     ["and i want to see you.", ""],
     ["- nick", ""]
   ]
 };
 const SONGS = [
-  {t:"our song",a:"me, on guitar",us:true,bpm:117},
-  {t:"eau d'bedroom dancing",a:"le tigre",id:"0MRylncmeKOjDF14R8r6eK",bpm:116.7},
-  {t:"one more time",a:"the cure",id:"0xmUuuOUgAWamupKYU41Qv",bpm:102},
-  {t:"just like heaven",a:"the cure",id:"76GlO5H5RT6g7y0gev86Nk",bpm:151},
-  {t:"a night like this",a:"the cure",id:"7cKCz7gG84i1XLvDeM3ByT",bpm:122},
-  {t:"space age love song",a:"a flock of seagulls",id:"1yKjxJR95rw8ckJ0dYpiMa",bpm:140},
-  {t:"enjoy the silence",a:"depeche mode",id:"6WK9dVrRABMkUXFLNlgWFh",bpm:113},
+  {t:"Eau D'Us",a:"",us:true,bpm:117},
+  {t:"cross the street",a:"junior varsity",id:"2jsqoaZJqHF1t25vVuONHn",bpm:81.0},
+  {t:"one more time",a:"the cure",id:"0xmUuuOUgAWamupKYU41Qv",bpm:102.1},
+  {t:"fly out west",a:"yot club",id:"1GPmqcYcbgQeOiu7P3S6Xo",bpm:86.6},
+  {t:"dope on a rope",a:"the growlers",id:"76c1AuZodByXM3X2k48wju",bpm:73.0},
+  {t:"weekend friend",a:"goth babe",id:"2d3QlXE6FXFDeodiS66yjM",bpm:110.0},
+  {t:"fine madeline",a:"plums",id:"2khjSwh01eCWBstZo9rDGn",bpm:126.0},
+  {t:"near sleeper (outtake)",a:"plums",id:"35S3sMjHlF8v2EmxQuDF7z",bpm:77.7},
+  {t:"the party",a:"portraits of tracy",id:"04kM4AVI99HhAoEsQ52Gfd",bpm:100.3},
+  {t:"graceland",a:"portraits of tracy",id:"0RMZAWc7XObLRItDjHAx5l",bpm:124.7},
+  {t:"2017",a:"snutte",id:"3nRpIf9Vh8hHAHgFIXFR7R",bpm:75.0},
+  {t:"heaven's on fire",a:"the radio dept.",id:"6aayVb6veJ48dn4RqeWQN5",bpm:98.0},
+  {t:"enjoy the silence",a:"depeche mode",id:"6WK9dVrRABMkUXFLNlgWFh",bpm:112.8},
+  {t:"people are people",a:"depeche mode",id:"2KQ7qty0B9JegNGKmr202B",bpm:120.1},
+  {t:"everything counts",a:"depeche mode",id:"1R1vbkHj40yexphG1i7x27",bpm:113.7},
+  {t:"friday i'm in love",a:"the cure",id:"263aNAQCeFSWipk896byo6",bpm:136.2},
+  {t:"she's electric",a:"oasis",id:"60QLLec3yKDwloXCyummPy",bpm:125.4},
+  {t:"don't change",a:"inxs",id:"6ck0CGe9BN9gW5oMmzbhs9",bpm:81.9},
+  {t:"panama",a:"sports",id:"6keyBQK6pA0OApRfM1f0dp",bpm:97.7},
+  {t:"harvey",a:"her's",id:"1zFbBrZmJr1Z49HYe84dBg",bpm:142.0},
   {t:"bizarre love triangle",a:"new order",id:"6wVViUl2xSRoDK2T7dMZbR",bpm:118.5},
-  {t:"feels like heaven",a:"ariel pink, charlotte ercoli",id:"1nHlc3ADnbeYaMhsZcLm12",bpm:121},
-  {t:"you're my angel",a:"part time",id:"36R539MnzEVko1Bqn44sfy",bpm:119}
+  {t:"she needs him",a:"her's",id:"1NjzNt18LlNTuJYErYGvbQ",bpm:78.5},
+  {t:"champ magnétique",a:"yakkle, shing02",id:"6350Cp9yZogJcgR7TwDLAQ",bpm:105},
+  {t:"ask",a:"the smiths",id:"2AdRSHeYmDGMrgIfiS2w7K",bpm:83.3},
+  {t:"mint car",a:"the cure",id:"3OxKJOPa1AqFkZGBB2HUlW",bpm:143.8},
+  {t:"televisions",a:"current joys",id:"58AnWrEk6nkQfAeDMlXjLI",bpm:92.2},
+  {t:"after the moment",a:"craft spells",id:"5SlzxYsSqK0BRAh5a54slx",bpm:112.0},
+  {t:"friendship station",a:"le tigre",id:"3m8KgKtNqtdMieItf9xA8X",bpm:124.0},
+  {t:"eau d'bedroom dancing",a:"le tigre",id:"0MRylncmeKOjDF14R8r6eK",bpm:116.7},
+  {t:"she want",a:"campthehills",id:"6paFt1CYKtEF2pedfxAEpi",bpm:128.3},
+  {t:"you can't climb the mountain in n.y.",a:"weiland, part time",id:"4HF8H09yPy0m9f0JaCNN2l",bpm:136.0},
+  {t:"corridor of dreams",a:"the cleaners from venus",id:"6fsUCTTpTbfREHoAR89Zcl",bpm:127.8},
+  {t:"cassie (won't you be my doll)",a:"part time",id:"7h7WRiFadvAMNPbQANFb1K",bpm:114.6},
+  {t:"space age love song",a:"a flock of seagulls",id:"1yKjxJR95rw8ckJ0dYpiMa",bpm:139.7},
+  {t:"just like heaven",a:"the cure",id:"76GlO5H5RT6g7y0gev86Nk",bpm:75.6},
+  {t:"only a shadow",a:"the cleaners from venus",id:"5hokd9FpZOTtsOK9XW8sFD",bpm:136.3},
+  {t:"a night like this",a:"the cure",id:"7cKCz7gG84i1XLvDeM3ByT",bpm:121.9},
+  {t:"night drive",a:"part time",id:"6c8pVKT7KBUzp6fYNDFqlL",bpm:122.2},
+  {t:"in between days",a:"the cure",id:"07CyrZF9eVd02zzIse7tZA",bpm:142.8},
+  {t:"you're my angel",a:"part time",id:"36R539MnzEVko1Bqn44sfy",bpm:118.8},
+  {t:"adult diversion",a:"alvvays",id:"0otn0qLAM0yAXHNSiRsHwq",bpm:88.6},
+  {t:"people will always love you",a:"gap girls",id:"00ywQboFSFLvnErbEOstIC",bpm:76.5},
+  {t:"i wanna take you out",a:"part time",id:"1AGNoJMgu5yus16do2SxUV",bpm:131.8},
+  {t:"twisterella",a:"ride",id:"5Aap5YVJvxkUSv0vf70GPh",bpm:135.6},
+  {t:"feels like heaven",a:"ariel pink, charlotte ercoli",id:"1nHlc3ADnbeYaMhsZcLm12",bpm:121.2},
+  {t:"teen dream",a:"the bilinda butchers",id:"0vA41XyHvgvfiUsrxPGqZx",bpm:90.9},
+  {t:"signed frankenstein (frankenstein of love)",a:"part time",id:"3nuoNgsoeUDQPwiitU9AkA",bpm:140.7},
+  {t:"changing of the seasons",a:"two door cinema club",id:"6SlZp9UeLRIuw92j96dcjU",bpm:130.0},
+  {t:"doing the unstuck",a:"the cure",id:"4RzI4cQpnS5rQH8ZeFRlgr",bpm:128.2},
+  {t:"cemetry gates",a:"the smiths",id:"03yOjwHoOPDlTUg0NRxN6t",bpm:105.2},
+  {t:"transmission",a:"joy division",id:"1Bq65xKgu0kjSUMUlfWyPl",bpm:76.0},
+  {t:"she sells sanctuary",a:"the cult",id:"3qLZ866ZfaK0B0R5FIqXLG",bpm:139.3},
+  {t:"alabama",a:"adèle castillon, videoclub",id:"0vJxo7x6jnFKbtFgtihMvJ",bpm:75.0},
+  {t:"i'm not a player",a:"big pun",id:"0JyfYLKuXRmPhMkIPVstu5",bpm:94.8},
+  {t:"the reeling",a:"passion pit",id:"5noQJkpVfHt2D4df2GXieV",bpm:112.0},
+  {t:"pale spectre",a:"the wake",id:"0GuzcbQf1afarMKrk2uixV",bpm:82.4}
 ];
 // ------------------------------------------------------
 
@@ -138,7 +195,7 @@ const lerp = (a,b,t) => a + (b-a)*t;
 // ---------- music: spotify player, started by her first touch ----------
 let ctl = null, apiOk = false, playing = false, wantMusic = false, nudgeT = null, previewMode = false, loopRestT = 0;
 function setNow(){
-  $("menu").querySelector("ol").innerHTML = SONGS.map((s,i)=>i===song?"":`<li><button type="button" data-i="${i}"><span class="t">${esc(s.t)}</span><span class="a">${esc(s.a)}</span></button></li>`).join("");
+  $("menu").querySelector("ol").innerHTML = SONGS.map((s,i)=>i===song?"":`<li><button type="button" data-i="${i}"><span class="t">${esc(s.t)}</span>${s.a ? `<span class="a">${esc(s.a)}</span>` : ""}</button></li>`).join("");
   if (!apiOk && !SONGS[song].us) $("bnote").innerHTML = `<a href="${url(song)}" target="_blank" rel="noopener">play ${esc(SONGS[song].t)} on spotify &#8599;</a>`;
 }
 // his guitar recording is the main music; the spotify songs are in the menu
@@ -192,7 +249,7 @@ function typeLine(el, text, run){
       i++; el.firstChild.nodeValue = text.slice(0,i);
       if (i >= text.length){ timers.push(setTimeout(()=>{ cur.remove(); res(); }, 450)); return; }
       const ch = text[i-1];
-      timers.push(setTimeout(tick, (ch===","||ch==="."?200:0) + 27 + Math.random()*31));
+      timers.push(setTimeout(tick, (ch===","||ch==="."?170:0) + 23 + Math.random()*27));
     };
     timers.push(setTimeout(tick, 200));
   });
@@ -219,21 +276,21 @@ async function direct(){
   // later, its own pause: all the little photos rain down and pile up
   const shower = async () => {
     go("photos"); await nap(500); flurry = 13;
-    await until(()=> flurry === 0 && !minis.some(m => m.mode === "fall" || m.mode === "catch" || m.mode === "held" || m.mode === "toss"), 14000); await nap(500);
+    await until(()=> flurry === 0 && !minis.some(m => m.mode === "catch" || m.mode === "held"), 14000); await nap(700);
   };
   const doMove = async (kind, dur) => { go("move"); await nap(300); move = {kind, t: 0, dur}; await until(()=> !move, dur*1000 + 4000); await nap(500); };
   const quiet = ms => { go("words"); return nap(ms); };
-  await quiet(800);
-  await words(3, 4); await doMove("bump", 4.6);
-  await words(5, 5); await doMove("hug", 6.6);
-  await words(6, 6); await doMove("close", 5.8);
-  await words(7, 7); await quiet(600); await moment();
-  await quiet(800);
-  await words(8, 9); await shower();
-  await words(10, 11); await quiet(1000);
-  await words(12, 12);
+  await quiet(500);
+  await words(3, 4); await doMove("bump", 3.8);
+  await words(5, 5); await doMove("hug", 5.6);
+  await words(6, 7); await doMove("close", 4.8);
+  await words(8, 8); await quiet(400); await moment();
+  await quiet(400);
+  await words(9, 12); await shower();
+  await words(13, 15); await quiet(600);
+  await words(16, 17);
   if (run !== typeRun) return;
-  await nap(1300);
+  await nap(500);
   if (run === typeRun && !story) story = {t:0, hit:null};
 }
 async function pumpRoom(){
@@ -251,8 +308,9 @@ async function pumpRoom(){
 async function runMsg(){
   const run = typeRun, L = $("msg").children, wait = ms => new Promise(r=>timers.push(setTimeout(r, ms)));
   for (let i=0;i<TEXT.photo.length && run===typeRun;i++){
-    if (i>0) await wait(TEXT.photo[i][1] ? 1200 : 450);
+    if (i>0) await wait(TEXT.photo[i][1] === "big" ? 900 : 300);
     roll($("msg"), i, H < 760 ? 2 : 3);
+    if (TEXT.photo[i][1] === "obv"){ L[i].textContent = TEXT.photo[i][0]; void L[i].offsetWidth; L[i].classList.add("out"); await wait(1300); continue; }
     await typeLine(L[i], TEXT.photo[i][0], run);
   }
   if (run !== typeRun) return;
@@ -271,7 +329,7 @@ function backToDance(){
   p = 1; danceT = Math.max(danceT, 3); asked = typedRoom = TEXT.room.length;
   [...$("lines").children].forEach((l,i)=>{ l.textContent = TEXT.room[i]; l.classList.toggle("old", i < TEXT.room.length-1); l.classList.toggle("gone", i < TEXT.room.length-3); });
   $("lines").classList.remove("fade");
-  for (const m of $("msg").children){ m.textContent = ""; m.className = m.classList.contains("big") ? "big" : ""; }
+  for (const m of $("msg").children){ m.textContent = ""; m.className = m.classList.contains("big") ? "big" : m.classList.contains("obv") ? "obv" : ""; }
   $("menu").classList.remove("on"); $("hint").classList.add("gone"); $("endbar").classList.remove("on");
   timers.push(setTimeout(()=>$("endbar").classList.add("on"), 9000));
 }
@@ -319,7 +377,7 @@ img.onload = () => {
     ghost = c;
   } catch(_){ ghost = null; }
 };
-const V = "10"; img.src = "photo.jpg?v=" + V;
+const V = "13"; img.src = "photo.jpg?v=" + V;
 
 // ---------- little photos ----------
 const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=${V}`; return im; });
@@ -493,7 +551,7 @@ function dust(x, y, n, S, dir){ for (let i=0;i<n;i++) puffs.push({x: x + (Math.r
 let last = performance.now(), T = 0, shakeT = 0, shakeAmt = 0;
 function frame(now){
   const dt = Math.min(.05, Math.max(0, (now-last)/1000)); last = now; T += dt;
-  if (holding && p < 1) p = Math.min(1, p + dt/10);
+  if (holding && p < 1) p = Math.min(1, p + dt/8.5);
   if (p >= 1) danceT += dt;
   $("hint").style.setProperty("--p", p.toFixed(3));
   if (p > .12) $("hint").classList.add("gone");
@@ -917,7 +975,7 @@ function drawAftermath(dt, Sd, Sr, bar, floorStage, phL, nx, rx, st, setRot, set
   if (lying){ ctx.lineWidth = Math.max(1.2, S2/80); for (const [x,i] of [[nX,0],[rX,1]]){ const a = T*3 + i*2; const yy = i ? floorStage : nFy; star(x - S2*.85 + Math.cos(a)*S2*.12, yy - S2*.2 + Math.sin(a)*S2*.05, S2*.03); star(x - S2*.85 + Math.cos(a+2.1)*S2*.12, yy - S2*.2 + Math.sin(a+2.1)*S2*.05, S2*.025); } ctx.lineWidth = Math.max(1.6, S2/48); }
   if (shaking) setRot(-.04 + .06*Math.sin(h*26)*(1 - (h-4.7)/2.2));
   setDev(clamp((h - 4.9)/6));
-  if (!msgStarted && h > 5.2){ msgStarted = true; $("msg").style.top = (floorStage + 18) + "px"; typeRun++; runMsg(); }
+  if (!msgStarted && h > 3.8){ msgStarted = true; $("msg").style.top = (floorStage + 18) + "px"; typeRun++; runMsg(); }
   if (together){ heartT -= dt; if (heartT <= 0){ heartT = bar*2.5; hearts.push({x: mid, y: floorStage - S2*1.1, t: 0}); } }
 }
 
