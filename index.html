@@ -214,14 +214,17 @@ async function direct(){
   };
   // the words wait while they do something bigger
   const bigMove = async () => { go("big"); wantTwirl = true; await until(()=> !wantTwirl && twC < 0, 9000); await nap(500); };
-  const photoMoment = async () => {
+  // the one photo that falls between them
+  const moment = async () => { go("moment"); await nap(500); wantEv = true; await until(()=> evDone, 30000); await nap(600); };
+  // later, its own pause: all the little photos rain down and pile up
+  const shower = async () => {
     go("photos"); await nap(500); flurry = 13;
-    await until(()=> flurry === 0, 12000); await nap(500);
-    wantEv = true; await until(()=> evDone, 30000); await nap(600);
+    await until(()=> flurry === 0 && !minis.some(m => m.mode === "fall" || m.mode === "catch" || m.mode === "held" || m.mode === "toss"), 14000); await nap(500);
   };
   await words(3, 4); await bigMove();
-  await words(5, 7); await photoMoment();
-  await words(8, 12);
+  await words(5, 7); await moment();
+  await words(8, 9); await shower();
+  await words(10, 12);
   if (run !== typeRun) return;
   await nap(900);
   if (run === typeRun && !story) story = {t:0, hit:null};
@@ -309,7 +312,7 @@ img.onload = () => {
     ghost = c;
   } catch(_){ ghost = null; }
 };
-const V = "8"; img.src = "photo.jpg?v=" + V;
+const V = "9"; img.src = "photo.jpg?v=" + V;
 
 // ---------- little photos ----------
 const minImgs = Array.from({length:15}, (_,i) => { const im = new Image(); im.src = `mini/m${i+1}.jpg?v=${V}`; return im; });
